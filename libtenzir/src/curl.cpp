@@ -459,6 +459,11 @@ auto to_error(url::code code) -> caf::error {
 }
 
 auto try_unescape(std::string_view str) -> Option<std::string> {
+  // libcurl computes the length with `strlen` when it is zero, which reads past
+  // the end of views that are not NUL-terminated.
+  if (str.empty()) {
+    return std::string{};
+  }
   auto* easy = curl_easy_init();
   TENZIR_ASSERT(easy);
   auto length = detail::narrow_cast<int>(str.size());
@@ -474,6 +479,10 @@ auto try_unescape(std::string_view str) -> Option<std::string> {
 }
 
 auto escape(std::string_view str) -> std::string {
+  // See `try_unescape` for why empty input must not reach libcurl.
+  if (str.empty()) {
+    return {};
+  }
   auto* easy = curl_easy_init();
   TENZIR_ASSERT(easy);
   auto result = std::string{};
