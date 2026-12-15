@@ -1,0 +1,51 @@
+{
+  id: 1,
+  name: "alpha",
+  ok: true,
+  score: 1.5,
+  big: 42,
+  ts: 2026-01-02T03:04:05.123456Z,
+  took: 1500000000,
+  src: "10.0.0.1",
+  net: "10.0.0.0/8",
+  tags: [
+    "a",
+    "b",
+  ],
+  user: {
+    name: "jane",
+    uid: 1000,
+  },
+  only_here: null,
+}
+{
+  id: 2,
+  name: "beta",
+  ok: false,
+  score: -2.25,
+  big: null,
+  ts: 2026-01-02T03:04:06Z,
+  took: 250000000,
+  src: "::1",
+  net: "2001:db8::/32",
+  tags: null,
+  user: {
+    name: "joe",
+    uid: 1001,
+  },
+  only_here: null,
+}
+{
+  id: 3,
+  name: "gamma",
+  ok: null,
+  score: null,
+  big: null,
+  ts: null,
+  took: null,
+  src: null,
+  net: null,
+  tags: null,
+  user: null,
+  only_here: "x",
+}

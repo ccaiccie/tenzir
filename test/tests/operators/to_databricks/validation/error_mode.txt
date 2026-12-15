@@ -1,0 +1,6 @@
+error: `mode` must be one of `create_append`, `create`, or `append`
+  --> tests/operators/to_databricks/validation/error_mode.tql:10:8
+   |
+10 |   mode="overwrite"
+   |        ^^^^^^^^^^^ got `overwrite`
+   |

@@ -1,0 +1,17 @@
+---
+error: true
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.events: 5
+      staged_files: 1
+---
+// A column whose type conflicts with the table fails the load. The staged file
+// remains in the volume.
+from {id: "six"}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

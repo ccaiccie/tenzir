@@ -1,0 +1,9 @@
+error: SQL statement failed: [TABLE_OR_VIEW_NOT_FOUND] The table or view `main.security.missing` cannot be found. Verify the spelling and correctness of the schema and catalog.
+  --> tests/operators/to_databricks/mode_append_missing.tql:10:15
+   |
+10 | to_databricks "main.security.missing",
+   |               ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: error code: BAD_REQUEST
+   = note: SQL state: 42P01
+   = note: statement: DESCRIBE TABLE `main`.`security`.`missing`

@@ -1,0 +1,20 @@
+---
+fixtures:
+  - databricks:
+      revoke_first_token: true
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.refresh: 1
+      token_requests: 2
+---
+// The workspace rejects the first token after its first use. The operator
+// requests a new token and retries the request.
+from {id: 1}
+to_databricks "main.security.refresh",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  client_id=env("DATABRICKS_CLIENT_ID"),
+  client_secret=env("DATABRICKS_CLIENT_SECRET")

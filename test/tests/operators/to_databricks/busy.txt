@@ -1,0 +1,6 @@
+warning: HTTP error 429, attempt 1/6, retrying after 1s
+  --> tests/operators/to_databricks/busy.tql:10:1
+   |
+10 | to_databricks "main.security.busy",
+   | ~~~~~~~~~~~~~
+   |

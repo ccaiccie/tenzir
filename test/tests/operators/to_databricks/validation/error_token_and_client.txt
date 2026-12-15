@@ -1,0 +1,9 @@
+error: `token` cannot be combined with `client_id` and `client_secret`
+  --> tests/operators/to_databricks/validation/error_token_and_client.tql:9:9
+   |
+ 9 |   token="dapi-x",
+   |         ^^^^^^^^
+   ⋮
+10 |   client_id="id",
+   |             ^^^^
+   |

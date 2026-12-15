@@ -1,0 +1,7 @@
+warning: SQL statement failed with `TEMPORARILY_UNAVAILABLE`, retrying in 2s
+  --> tests/operators/to_databricks/flaky.tql:13:1
+   |
+13 | to_databricks "main.security.flaky",
+   | ~~~~~~~~~~~~~
+   |
+   = note: reason: The service is temporarily unavailable.

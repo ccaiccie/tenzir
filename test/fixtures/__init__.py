@@ -13,6 +13,7 @@ from . import clickhouse  # noqa: F401
 from . import cloudwatch  # noqa: F401
 from . import cloudwatch_fake  # noqa: F401
 from . import cloudwatch_repeat_token  # noqa: F401
+from . import databricks  # noqa: F401
 from . import duckdb  # noqa: F401
 from . import http_request_chunked  # noqa: F401
 from . import files_permission_tree  # noqa: F401
@@ -82,6 +83,7 @@ __all__ = [
     "clickhouse",
     "cloudwatch",
     "cloudwatch_repeat_token",
+    "databricks",
     "http_request_chunked",
     "files_permission_tree",
     "ftp",

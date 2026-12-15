@@ -1,0 +1,9 @@
+error: SQL statement failed: rejected request with Bearer ***
+ --> tests/operators/to_databricks/echoed_oauth_token.tql:6:1
+  |
+6 | to_databricks "main.security.echo",
+  | ^^^^^^^^^^^^^
+  |
+  = note: error code: BAD_REQUEST
+  = note: statement: COPY INTO `main`.`security`.`echo` with 1 staged file
+  = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`

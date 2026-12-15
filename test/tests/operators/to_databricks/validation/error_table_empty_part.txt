@@ -1,0 +1,7 @@
+error: invalid table name: table name parts must not be empty
+ --> tests/operators/to_databricks/validation/error_table_empty_part.tql:5:15
+  |
+5 | to_databricks "main..events",
+  |               ^^^^^^^^^^^^^^
+  |
+  = hint: use a name like `catalog.schema.table`

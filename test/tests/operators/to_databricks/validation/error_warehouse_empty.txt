@@ -1,0 +1,6 @@
+error: `warehouse_id` must not be empty
+ --> tests/operators/to_databricks/validation/error_warehouse_empty.tql:7:16
+  |
+7 |   warehouse_id="",
+  |                ^^
+  |

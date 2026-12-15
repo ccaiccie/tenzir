@@ -1,0 +1,21 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.oauth: 2
+      token_requests: 1
+      staged_files: 0
+      statements:
+        - "CREATE TABLE IF NOT EXISTS `main`.`security`.`oauth`"
+        - "COPY INTO `main`.`security`.`oauth` FROM '/Volumes/main/security/staging/tenzir' FILEFORMAT = PARQUET FILES = ('<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+---
+// Authenticates as a service principal with OAuth M2M. The operator requests
+// one token and reuses it for every request.
+from {id: 1}, {id: 2}
+to_databricks "main.security.oauth",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  client_id=env("DATABRICKS_CLIENT_ID"),
+  client_secret=env("DATABRICKS_CLIENT_SECRET")

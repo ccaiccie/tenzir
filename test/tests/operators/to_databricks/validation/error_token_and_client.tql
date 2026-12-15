@@ -1,0 +1,11 @@
+---
+error: true
+---
+from {id: 1}
+to_databricks "main.security.events",
+  workspace="https://example.cloud.databricks.com",
+  warehouse_id="abc",
+  volume="/Volumes/main/security/staging",
+  token="dapi-x",
+  client_id="id",
+  client_secret="secret"

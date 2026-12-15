@@ -1,0 +1,7 @@
+error: failed to execute SQL statement: HTTP status 404 (RESOURCE_DOES_NOT_EXIST): SQL warehouse 0000000000000000 does not exist.
+ --> tests/operators/to_databricks/wrong_warehouse.tql:5:15
+  |
+5 | to_databricks "main.security.events",
+  |               ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: check that the volume and the warehouse exist

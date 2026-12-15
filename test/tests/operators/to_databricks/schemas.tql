@@ -1,0 +1,23 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.odd name: 3
+      uploads: 3
+      staged_files: 0
+      upload_headers:
+        Content-Type: application/octet-stream
+        Authorization: Bearer dapi-test-token
+      statements:
+        - "CREATE TABLE IF NOT EXISTS `main`.`security`.`odd name`"
+        - "COPY INTO `main`.`security`.`odd name` FROM '/Volumes/main/security/staging/tenzir' FILEFORMAT = PARQUET FILES = ('<file>', '<file>', '<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+---
+// Events of every schema go to a Parquet file of their own, and one
+// `COPY INTO` loads all of them. Backticks quote unusual table names.
+from {a: 1}, {b: "two"}, {c: true}
+to_databricks "main.security.`odd name`",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

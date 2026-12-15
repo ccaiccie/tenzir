@@ -1,0 +1,48 @@
+{
+  column_name: "big",
+  column_type: "BIGINT",
+}
+{
+  column_name: "id",
+  column_type: "BIGINT",
+}
+{
+  column_name: "name",
+  column_type: "VARCHAR",
+}
+{
+  column_name: "net",
+  column_type: "VARCHAR",
+}
+{
+  column_name: "ok",
+  column_type: "BOOLEAN",
+}
+{
+  column_name: "only_here",
+  column_type: "VARCHAR",
+}
+{
+  column_name: "score",
+  column_type: "DOUBLE",
+}
+{
+  column_name: "src",
+  column_type: "VARCHAR",
+}
+{
+  column_name: "tags",
+  column_type: "VARCHAR[]",
+}
+{
+  column_name: "took",
+  column_type: "BIGINT",
+}
+{
+  column_name: "ts",
+  column_type: "TIMESTAMP WITH TIME ZONE",
+}
+{
+  column_name: "user",
+  column_type: "STRUCT(\"name\" VARCHAR, uid BIGINT)",
+}

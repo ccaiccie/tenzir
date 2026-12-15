@@ -1,0 +1,9 @@
+---
+error: true
+---
+from {id: 1}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/missing",
+  token=env("DATABRICKS_TOKEN")

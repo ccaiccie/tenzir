@@ -1,0 +1,6 @@
+error: `max_size` must be positive
+  --> tests/operators/to_databricks/validation/error_max_size_zero.tql:10:12
+   |
+10 |   max_size=0
+   |            ^
+   |

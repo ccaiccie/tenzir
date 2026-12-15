@@ -1,0 +1,11 @@
+error: SQL statement did not finish within 2s
+  --> tests/operators/to_databricks/statement_timeout.tql:14:1
+   |
+14 | to_databricks "main.security.stuck",
+   | ^^^^^^^^^^^^^
+   |
+   = note: last state: RUNNING
+   = note: statement ID: 01f0-0002
+   = note: statement: COPY INTO `main`.`security`.`stuck` with 1 staged file
+   = hint: check that the SQL warehouse runs and is not overloaded
+   = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`

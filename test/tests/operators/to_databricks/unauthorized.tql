@@ -1,0 +1,10 @@
+---
+error: true
+---
+// The workspace rejects the personal access token.
+from {id: 1}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token="dapi-wrong-token"

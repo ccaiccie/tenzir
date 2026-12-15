@@ -1,0 +1,1 @@
+from_duckdb ":memory:", sql="SELECT id, name, added, only_here FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.events/*.parquet', union_by_name = true) ORDER BY id"

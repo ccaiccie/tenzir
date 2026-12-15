@@ -1,0 +1,16 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.slow: 2
+      staged_files: 0
+---
+// Statements of the table `slow` are still pending when the request returns.
+// The operator polls them until they finish.
+from {id: 1}, {id: 2}
+to_databricks "main.security.slow",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

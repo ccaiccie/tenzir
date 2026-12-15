@@ -1,0 +1,3 @@
+// Shows the column types of the Parquet files, which determine the column
+// types of the Delta table.
+from_duckdb ":memory:", sql="SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.events/*.parquet', union_by_name = true)) ORDER BY column_name"
