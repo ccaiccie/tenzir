@@ -4,5 +4,5 @@ error: named argument `mode` does not exist
 10 |   mode="append"
    |   ^^^^
    |
-   = usage: to_databricks table:string, workspace=string, warehouse_id=string, volume=string, [token=string, client_id=string, client_secret=string, max_size=int, timeout=duration, tls=record]
+   = usage: to_databricks table:string, workspace=string, warehouse_id=string, volume=string, [token=string, client_id=string, client_secret=string, max_batch_bytes=int, batch_timeout=duration, tls=record]
    = docs: https://tenzir.com/docs/reference/operators/to_databricks

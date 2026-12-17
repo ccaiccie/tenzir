@@ -1,0 +1,6 @@
+error: `batch_timeout` must be positive
+  --> tests/operators/to_databricks/validation/error_batch_timeout_zero.tql:10:17
+   |
+10 |   batch_timeout=0s
+   |                 ^^
+   |

@@ -6,9 +6,7 @@ assertions:
         main.security.events: 3
       staged_files: 0
 ---
-// Writes events of two schemas into a new table. The table gains the columns
-// of both. The unsigned value beyond the range of `BIGINT` becomes `null` with
-// a warning.
+// Mix typed and empty lists and exercise the full unsigned range.
 from {
   id: 1,
   name: "alpha",

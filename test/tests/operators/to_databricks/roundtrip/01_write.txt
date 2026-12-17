@@ -1,7 +1,0 @@
-warning: `uint64` values exceed the range of `BIGINT`
-  --> tests/operators/to_databricks/roundtrip/01_write.tql:45:1
-   |
-45 | to_databricks "main.security.events",
-   | ~~~~~~~~~~~~~
-   |
-   = note: wrote 1 value as null, starting at field `big`

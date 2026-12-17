@@ -7,4 +7,4 @@ to_databricks "main.security.events",
   warehouse_id="abc",
   volume="/Volumes/main/security/staging",
   token="dapi-x",
-  max_size=0
+  batch_timeout=0s

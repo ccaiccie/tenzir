@@ -1,10 +1,13 @@
 error: SQL statement failed: [TABLE_OR_VIEW_NOT_FOUND] The table or view `main.security.vanished` cannot be found. Verify the spelling and correctness of the schema and catalog.
-  --> tests/operators/to_databricks/vanished.tql:11:1
-   |
-11 | to_databricks "main.security.vanished",
-   | ^^^^^^^^^^^^^
-   |
-   = note: error code: BAD_REQUEST
-   = note: SQL state: 42P01
-   = note: statement: COPY INTO `main`.`security`.`vanished` with 1 staged file
-   = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.vanished",
+  | ^^^^^^^^^^^^^
+  |
+  = note: statement ID: 01f0-0003
+  = note: error code: BAD_REQUEST
+  = note: SQL state: 42P01
+  = note: statement: COPY INTO `main`.`security`.`vanished` with 1 staged file
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`vanished` without FORCE

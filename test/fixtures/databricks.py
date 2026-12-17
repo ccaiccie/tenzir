@@ -48,7 +48,10 @@ The table name selects special behaviors:
 - `busy`: the first `COPY INTO` request receives HTTP 429 with `Retry-After`.
 - `echo`: `COPY INTO` fails with a message that repeats the `Authorization`
   header of the request, to check that diagnostics censor credentials.
-- `stuck`: `COPY INTO` keeps running until a client cancels it.
+- `stuck`: polling and cancellation responses stall for 12 seconds.
+- `slow_submit`: submission stalls before returning the statement ID.
+- The `reject-upload` directory rejects the second upload.
+- The `reject-cleanup` directory rejects deletes after commit.
 
 The volume `/Volumes/main/security/staging` and the table
 `main.security.existing` exist from the start.
@@ -73,6 +76,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -318,6 +322,7 @@ def _statement_table(statement: str) -> str:
 
 
 def _normalize(statement: str) -> str:
+    statement = re.sub(r"/tenzir-[0-9a-f-]{36}'", "/<batch>'", statement)
     return re.sub(r"'tenzir-[0-9a-f-]+\.parquet'", "'<file>'", statement)
 
 
@@ -337,8 +342,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         for name, value in headers.items():
             self.send_header(name, value)
-        self.end_headers()
         try:
+            self.end_headers()
             self.wfile.write(payload)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -404,6 +409,16 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_token(body)
             return
         if not self.authorized():
+            return
+        if method == "DELETE" and "/reject-cleanup/" in path:
+            self.error(401, "UNAUTHENTICATED", "Expired after commit")
+            return
+        if path.startswith("/api/2.0/fs/directories/") and method == "DELETE":
+            target = unquote(path.removeprefix("/api/2.0/fs/directories"))
+            folder = self.mock.volume_path(target)
+            assert folder and re.fullmatch("tenzir-[0-9a-f-]{36}", folder.name)
+            folder.rmdir()
+            self.reply(204, None)
             return
         if path.startswith("/api/2.0/fs/directories/") and method == "PUT":
             self.handle_directory(unquote(path.removeprefix("/api/2.0/fs/directories")))
@@ -513,7 +528,11 @@ class Handler(BaseHTTPRequestHandler):
         if local.exists() and not overwrite:
             self.error(409, "ALREADY_EXISTS", f"The file '{target}' already exists.")
             return
-        local.parent.mkdir(parents=True, exist_ok=True)
+        assert local.parent.is_dir()
+        assert re.fullmatch("tenzir-[0-9a-f-]{36}", local.parent.name)
+        if "/reject-upload/" in target and self.mock.uploads:
+            self.error(403, "PERMISSION_DENIED", "Upload rejected")
+            return
         local.write_bytes(body)
         with self.mock.lock:
             self.mock.uploads.append(dict(self.headers.items()))
@@ -540,6 +559,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
         wait_timeout = request.get("wait_timeout", "10s")
+        assert wait_timeout == "0s"
         if not _WAIT_TIMEOUT.match(wait_timeout):
             self.error(
                 400,
@@ -579,6 +599,9 @@ class Handler(BaseHTTPRequestHandler):
         with self.mock.lock:
             self.mock.statements.append(_normalize(statement))
             statement_id = f"01f0-{next(self.mock.statement_counter):04d}"
+        if table == "slow_submit":
+            (self.mock.root / "submitting").touch()
+            time.sleep(12)
         if table == "stuck" and statement.startswith("COPY"):
             with self.mock.lock:
                 self.mock.pending[statement_id] = {
@@ -590,7 +613,7 @@ class Handler(BaseHTTPRequestHandler):
                 200, {"statement_id": statement_id, "status": {"state": "RUNNING"}}
             )
             return
-        if table == "slow" and wait_timeout != "0s":
+        if table == "slow":
             with self.mock.lock:
                 self.mock.pending[statement_id] = {
                     "statement": statement,
@@ -631,6 +654,10 @@ class Handler(BaseHTTPRequestHandler):
                 f"Statement {statement_id} does not exist.",
             )
             return
+        if pending.get("stuck"):
+            # Poll and cancel calls both outlive the test deadline.
+            (self.mock.root / "polling").touch()
+            time.sleep(12)
         if pending.get("canceled"):
             self.reply(
                 200, {"statement_id": statement_id, "status": {"state": "CANCELED"}}
@@ -661,6 +688,9 @@ class Handler(BaseHTTPRequestHandler):
                 f"Statement {statement_id} does not exist.",
             )
             return
+        if pending.get("stuck"):
+            (self.mock.root / "canceling").touch()
+            time.sleep(12)
         self.reply(200, {})
 
     def run(
@@ -753,6 +783,8 @@ def run() -> FixtureHandle:
             actual = {name: table["rows"] for name, table in server.tables.items()}
             for name, rows in assertions.rows.items():
                 assert actual.get(name) == rows, (name, actual)
+        if assertions.staged_files == 0:
+            assert not list((root / "volumes").rglob("tenzir-*"))
         if assertions.staged_files is not None:
             staged = [p for p in (root / "volumes").rglob("*") if p.is_file()]
             assert len(staged) == assertions.staged_files, staged

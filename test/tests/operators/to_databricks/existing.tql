@@ -5,7 +5,7 @@ assertions:
       rows:
         main.security.existing: 1
       statements:
-        - "COPY INTO `main`.`security`.`existing` FROM '/Volumes/main/security/staging/tenzir' FILEFORMAT = PARQUET FILES = ('<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+        - "COPY INTO `main`.`security`.`existing` FROM '/Volumes/main/security/staging/tenzir/<batch>' FILEFORMAT = PARQUET FILES = ('<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
 ---
 from {id: 1}
 to_databricks "main.security.existing",

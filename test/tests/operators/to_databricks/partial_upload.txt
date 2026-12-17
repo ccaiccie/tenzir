@@ -1,0 +1,11 @@
+error: failed to upload staged file: HTTP status 403 (PERMISSION_DENIED): Upload rejected
+ --> <input>:5:10
+  |
+5 |   volume="/Volumes/main/security/staging/reject-upload",
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: grant the principal `USE CATALOG`, `USE SCHEMA`, `READ VOLUME`, `WRITE VOLUME`, `SELECT`, `MODIFY`, and `CAN USE` on the warehouse. `CREATE TABLE` is needed only for a missing table
+  = note: batch directory: `/Volumes/main/security/staging/reject-upload/<batch>`
+  = note: confirmed uploads: 1. No COPY INTO submitted
+  = note: upload of `<file>` was not confirmed
+  = hint: check the source checkpoint before replay. Do not load an incomplete directory

@@ -16,4 +16,4 @@ to_databricks "main.security.existing",
   warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
   volume="/Volumes/main/security/staging/tenzir",
   token=env("DATABRICKS_TOKEN"),
-  max_size=1
+  max_batch_bytes=1

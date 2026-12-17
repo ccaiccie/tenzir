@@ -1,6 +1,6 @@
 {
   column_name: "big",
-  column_type: "BIGINT",
+  column_type: "DECIMAL(20,0)",
 }
 {
   column_name: "id",

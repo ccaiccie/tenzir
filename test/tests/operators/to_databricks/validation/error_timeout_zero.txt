@@ -1,6 +1,0 @@
-error: `timeout` must be positive
-  --> tests/operators/to_databricks/validation/error_timeout_zero.tql:10:11
-   |
-10 |   timeout=0s
-   |           ^^
-   |

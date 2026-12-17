@@ -1,0 +1,1 @@
+stopped during a stalled poll without waiting for remote cleanup
