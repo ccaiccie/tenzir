@@ -1,0 +1,6 @@
+from {id: 18446744073709551615}
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

@@ -137,6 +137,8 @@ class Assertions:
     uploads: int | None = None
     # The number of statements that clients canceled.
     canceled: int | None = None
+    # Time from the stalled request until the client exits.
+    max_stall_seconds: int | None = None
     # Headers that every upload carried.
     upload_headers: dict[str, str] = field(default_factory=dict)
 
@@ -172,6 +174,7 @@ class Server(ThreadingHTTPServer):
         # Statement ID to its pending execution state.
         self.pending: dict[str, dict[str, Any]] = {}
         self.canceled: list[str] = []
+        self.stalled_at: float | None = None
         self.attempts: dict[str, int] = {}
         # Table name to its columns and loaded files.
         self.tables: dict[str, dict[str, Any]] = {
@@ -600,7 +603,8 @@ class Handler(BaseHTTPRequestHandler):
             self.mock.statements.append(_normalize(statement))
             statement_id = f"01f0-{next(self.mock.statement_counter):04d}"
         if table == "slow_submit":
-            (self.mock.root / "submitting").touch()
+            if self.mock.stalled_at is None:
+                self.mock.stalled_at = time.monotonic()
             time.sleep(12)
         if table == "stuck" and statement.startswith("COPY"):
             with self.mock.lock:
@@ -656,6 +660,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if pending.get("stuck"):
             # Poll and cancel calls both outlive the test deadline.
+            if self.mock.stalled_at is None:
+                self.mock.stalled_at = time.monotonic()
             (self.mock.root / "polling").touch()
             time.sleep(12)
         if pending.get("canceled"):
@@ -807,6 +813,10 @@ def run() -> FixtureHandle:
             )
         if assertions.uploads is not None:
             assert len(server.uploads) == assertions.uploads, server.uploads
+        if assertions.max_stall_seconds is not None:
+            assert server.stalled_at is not None, "no stalled request"
+            elapsed = time.monotonic() - server.stalled_at
+            assert elapsed < assertions.max_stall_seconds, elapsed
         if assertions.canceled is not None:
             assert len(server.canceled) == assertions.canceled, server.canceled
         for name, value in assertions.upload_headers.items():
