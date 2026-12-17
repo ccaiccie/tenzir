@@ -1,0 +1,16 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      creates: 1
+      uploads: 1
+      staged_files: 0
+      rows:
+        main.security.race: 1
+---
+from {id: 1}
+to_databricks "main.security.race",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

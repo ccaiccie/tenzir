@@ -1,0 +1,10 @@
+error: SQL statement failed: Missing CREATE TABLE
+  --> tests/operators/to_databricks/denied.tql:11:15
+   |
+11 | to_databricks "main.security.denied",
+   |               ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: error code: PERMISSION_DENIED
+   = note: SQL state: 42501
+   = note: statement: CREATE TABLE `main`.`security`.`denied` USING DELTA
+   = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`

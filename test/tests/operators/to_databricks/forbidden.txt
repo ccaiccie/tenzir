@@ -1,0 +1,10 @@
+error: SQL statement failed: Missing MODIFY
+  --> tests/operators/to_databricks/forbidden.tql:11:1
+   |
+11 | to_databricks "main.security.forbidden",
+   | ^^^^^^^^^^^^^
+   |
+   = note: error code: PERMISSION_DENIED
+   = note: SQL state: 42501
+   = note: statement: COPY INTO `main`.`security`.`forbidden` with 1 staged file
+   = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`

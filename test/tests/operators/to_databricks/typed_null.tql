@@ -1,0 +1,16 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      creates: 0
+      rows:
+        main.security.existing: 2
+---
+// Schema refinement gives both rows a concrete id type.
+from {id: 1}, {id: null}
+batch 2
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

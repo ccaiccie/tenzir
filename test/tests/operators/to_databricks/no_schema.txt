@@ -1,0 +1,10 @@
+error: SQL statement failed: [SCHEMA_NOT_FOUND] Missing schema
+  --> tests/operators/to_databricks/no_schema.tql:11:1
+   |
+11 | to_databricks "main.security.no_schema",
+   | ^^^^^^^^^^^^^
+   |
+   = note: error code: BAD_REQUEST
+   = note: SQL state: 42704
+   = note: statement: COPY INTO `main`.`security`.`no_schema` with 1 staged file
+   = note: 1 staged file with unloaded events remains in `/Volumes/main/security/staging/tenzir`

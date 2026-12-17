@@ -11,6 +11,7 @@ references:
 - `PUT /api/2.0/fs/files{path}?overwrite=`: uploads a file. Answers 204, 409 if
   `overwrite=false` and the file exists, and 404 for a missing volume.
 - `DELETE /api/2.0/fs/files{path}`: deletes a file. Answers 204, or 404.
+- `GET /api/2.1/unity-catalog/tables/{name}`: reads table IDs and column types.
 - `POST /api/2.0/sql/statements/` and `GET /api/2.0/sql/statements/{id}`: the
   SQL Statement Execution API, including validation of the request fields,
   asynchronous execution that clients must poll, and failed statements that
@@ -24,7 +25,7 @@ or an issued OAuth token. Errors use the Databricks shape
 `{"error_code": "...", "message": "..."}`.
 
 The statement API runs only the statements that the operator issues:
-`CREATE TABLE [IF NOT EXISTS]`, `DESCRIBE TABLE`, and `COPY INTO` with Parquet
+`CREATE TABLE ... USING DELTA` and `COPY INTO` with Parquet
 files from a volume. `COPY INTO` follows the documented semantics: the table
 must exist, files that a table already loaded are skipped, and with
 `mergeSchema` the table gains the columns of new files while conflicting column
@@ -35,6 +36,10 @@ the loaded data back with DuckDB.
 
 The table name selects special behaviors:
 
+- `blind`: the table allows writes but denies metadata reads.
+- `denied` and `forbidden`: creation and append fail, respectively.
+- `no_schema`: the target schema does not exist.
+- `race` and `vanished`: a concurrent writer creates or drops the table.
 - `slow`: statements run asynchronously; the first response is `PENDING`, the
   first poll `RUNNING`, and the second poll returns the result.
 - `flaky`: the first `COPY INTO` loads its files but fails with
@@ -84,12 +89,16 @@ CLIENT_ID = "sp-client-id"
 CLIENT_SECRET = "sp-client-secret"
 WAREHOUSE_ID = "abcdef0123456789"
 VOLUMES = ["main/security/staging"]
-TABLES = ["main.security.existing"]
+TABLES = [
+    "main.security.existing",
+    "main.security.flaky",
+    "main.security.blind",
+    "main.security.stuck",
+]
 
 _IDENT = r"`((?:[^`]|``)+)`"
 _TABLE = rf"{_IDENT}\.{_IDENT}\.{_IDENT}"
-_CREATE = re.compile(rf"^CREATE TABLE (IF NOT EXISTS )?{_TABLE}$")
-_DESCRIBE = re.compile(rf"^DESCRIBE TABLE {_TABLE}$")
+_CREATE = re.compile(rf"^CREATE TABLE {_TABLE} USING DELTA$")
 _COPY = re.compile(
     rf"^COPY INTO {_TABLE} FROM '([^']+)' FILEFORMAT = PARQUET "
     r"FILES = \(((?:'[^']+'(?:, )?)+)\) "
@@ -117,6 +126,8 @@ class Assertions:
     # The statements in order, with the names of staged files replaced by
     # `<file>`.
     statements: list[str] | None = None
+    metadata_reads: int | None = None
+    creates: int | None = None
     token_requests: int | None = None
     min_token_requests: int | None = None
     uploads: int | None = None
@@ -151,6 +162,7 @@ class Server(ThreadingHTTPServer):
         self.token_counter = itertools.count(1)
         self.token_requests = 0
         self.uploads: list[dict[str, str]] = []
+        self.metadata_reads = 0
         self.statements: list[str] = []
         self.statement_counter = itertools.count(1)
         # Statement ID to its pending execution state.
@@ -163,6 +175,7 @@ class Server(ThreadingHTTPServer):
         }
         for volume in VOLUMES:
             (root / "volumes" / volume).mkdir(parents=True)
+        self.tables["main.security.existing"]["columns"] = {"id": "BIGINT"}
         (root / "tables").mkdir()
 
     def volume_path(self, path: str) -> Path | None:
@@ -200,10 +213,14 @@ class Server(ThreadingHTTPServer):
     def execute(self, statement: str) -> dict[str, Any] | None:
         """Runs a statement and returns its result manifest and rows."""
         if match := _CREATE.match(statement):
-            name = ".".join(_unquote_ident(x) for x in match.groups()[1:])
+            name = ".".join(_unquote_ident(x) for x in match.groups())
+            if name == "main.security.denied":
+                raise StatementError(
+                    "PERMISSION_DENIED", "Missing CREATE TABLE", "42501"
+                )
+            if name == "main.security.race":
+                self.tables[name] = {"columns": {}, "files": set(), "rows": 0}
             if name in self.tables:
-                if match.group(1):
-                    return None
                 raise StatementError(
                     "BAD_REQUEST",
                     f"[TABLE_OR_VIEW_ALREADY_EXISTS] Cannot create table or "
@@ -212,12 +229,16 @@ class Server(ThreadingHTTPServer):
                 )
             self.tables[name] = {"columns": {}, "files": set(), "rows": 0}
             return None
-        if match := _DESCRIBE.match(statement):
-            name = ".".join(_unquote_ident(x) for x in match.groups())
-            self.require_table(name)
-            return None
         if match := _COPY.match(statement):
             name = ".".join(_unquote_ident(x) for x in match.groups()[:3])
+            if name == "main.security.forbidden":
+                raise StatementError("PERMISSION_DENIED", "Missing MODIFY", "42501")
+            if name == "main.security.no_schema":
+                raise StatementError(
+                    "BAD_REQUEST", "[SCHEMA_NOT_FOUND] Missing schema", "42704"
+                )
+            if name == "main.security.vanished":
+                self.tables.pop(name, None)
             table = self.require_table(name)
             directory = self.volume_path(match.group(4))
             if directory is None:
@@ -290,11 +311,9 @@ class Server(ThreadingHTTPServer):
 
 
 def _statement_table(statement: str) -> str:
-    for pattern in (_CREATE, _DESCRIBE, _COPY):
+    for pattern in (_CREATE, _COPY):
         if match := pattern.match(statement):
-            groups = match.groups()
-            offset = 1 if pattern is _CREATE else 0
-            return _unquote_ident(groups[offset + 2])
+            return _unquote_ident(match.group(3))
     return ""
 
 
@@ -342,16 +361,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.mock.failures.append(str(error))
             self.error(400, "INVALID_PARAMETER_VALUE", "fixture assertion failed")
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self.dispatch("GET")
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         self.dispatch("POST")
 
-    def do_PUT(self) -> None:  # noqa: N802
+    def do_PUT(self) -> None:
         self.dispatch("PUT")
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_DELETE(self) -> None:
         self.dispatch("DELETE")
 
     def authorized(self) -> bool:
@@ -395,6 +414,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.handle_upload(target, parse_qs(url.query), body)
             else:
                 self.handle_delete(target)
+            return
+        prefix = "/api/2.1/unity-catalog/tables/"
+        if path.startswith(prefix) and method == "GET":
+            name = unquote(path.removeprefix(prefix))
+            with self.mock.lock:
+                self.mock.metadata_reads += 1
+                table = self.mock.tables.get(name)
+                if name == "main.security.blind":
+                    self.error(403, "PERMISSION_DENIED", "Metadata unavailable")
+                elif table is None:
+                    self.error(404, "TABLE_DOES_NOT_EXIST", "No table")
+                else:
+                    self.reply(
+                        200,
+                        {
+                            "table_id": name,
+                            "columns": [
+                                {"name": key, "type_text": value}
+                                for key, value in table["columns"].items()
+                            ],
+                        },
+                    )
             return
         if path == "/api/2.0/sql/statements/" and method == "POST":
             self.handle_statement(body)
@@ -715,6 +756,13 @@ def run() -> FixtureHandle:
         if assertions.staged_files is not None:
             staged = [p for p in (root / "volumes").rglob("*") if p.is_file()]
             assert len(staged) == assertions.staged_files, staged
+        if assertions.metadata_reads is not None:
+            assert server.metadata_reads == assertions.metadata_reads, (
+                server.metadata_reads
+            )
+        if assertions.creates is not None:
+            creates = sum(stmt.startswith("CREATE") for stmt in server.statements)
+            assert creates == assertions.creates, server.statements
         if assertions.statements is not None:
             assert server.statements == assertions.statements, server.statements
         if assertions.token_requests is not None:

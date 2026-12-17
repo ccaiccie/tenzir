@@ -1,0 +1,19 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      creates: 0
+      uploads: 4
+      metadata_reads: 4
+      rows:
+        main.security.existing: 4
+---
+// Probe each input schema once across four separate loads.
+from {id: 1}, {other: "a"}, {id: 2}, {other: "b"}
+batch 1
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_size=1

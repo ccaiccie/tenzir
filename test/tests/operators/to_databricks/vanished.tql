@@ -3,13 +3,13 @@ error: true
 assertions:
   fixtures:
     databricks:
-      uploads: 0
+      creates: 1
+      uploads: 1
+      staged_files: 1
 ---
-// `mode="create"` fails if the table exists.
 from {id: 1}
-to_databricks "main.security.existing",
+to_databricks "main.security.vanished",
   workspace=env("DATABRICKS_WORKSPACE"),
   warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
   volume="/Volumes/main/security/staging/tenzir",
-  token=env("DATABRICKS_TOKEN"),
-  mode="create"
+  token=env("DATABRICKS_TOKEN")

@@ -1,9 +1,0 @@
-error: SQL statement failed: [TABLE_OR_VIEW_ALREADY_EXISTS] Cannot create table or view `main.security.existing` because it already exists.
-  --> tests/operators/to_databricks/mode_create_existing.tql:10:15
-   |
-10 | to_databricks "main.security.existing",
-   |               ^^^^^^^^^^^^^^^^^^^^^^^^
-   |
-   = note: error code: BAD_REQUEST
-   = note: SQL state: 42P07
-   = note: statement: CREATE TABLE `main`.`security`.`existing`

@@ -10,7 +10,8 @@ assertions:
         Content-Type: application/octet-stream
         Authorization: Bearer dapi-test-token
       statements:
-        - "CREATE TABLE IF NOT EXISTS `main`.`security`.`odd name`"
+        - "COPY INTO `main`.`security`.`odd name` FROM '/Volumes/main/security/staging/tenzir' FILEFORMAT = PARQUET FILES = ('<file>', '<file>', '<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+        - "CREATE TABLE `main`.`security`.`odd name` USING DELTA"
         - "COPY INTO `main`.`security`.`odd name` FROM '/Volumes/main/security/staging/tenzir' FILEFORMAT = PARQUET FILES = ('<file>', '<file>', '<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
 ---
 // Events of every schema go to a Parquet file of their own, and one

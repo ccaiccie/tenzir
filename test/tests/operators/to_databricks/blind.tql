@@ -1,15 +1,17 @@
 ---
-error: true
 assertions:
   fixtures:
     databricks:
-      uploads: 0
+      creates: 0
+      uploads: 1
+      staged_files: 0
+      rows:
+        main.security.blind: 1
+      metadata_reads: 1
 ---
-// `mode="append"` fails before uploading if the table does not exist.
 from {id: 1}
-to_databricks "main.security.missing",
+to_databricks "main.security.blind",
   workspace=env("DATABRICKS_WORKSPACE"),
   warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
   volume="/Volumes/main/security/staging/tenzir",
-  token=env("DATABRICKS_TOKEN"),
-  mode="append"
+  token=env("DATABRICKS_TOKEN")
