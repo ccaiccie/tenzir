@@ -40,12 +40,14 @@ The table name selects special behaviors:
 - `denied` and `forbidden`: creation and append fail, respectively.
 - `no_schema`: the target schema does not exist.
 - `race` and `vanished`: a concurrent writer creates or drops the table.
+- `mismatched`: polling returns success for a different statement.
 - `slow`: statements run asynchronously; the first response is `PENDING`, the
   first poll `RUNNING`, and the second poll returns the result.
 - `flaky`: the first `COPY INTO` loads its files but fails with
   `TEMPORARILY_UNAVAILABLE`, as for a lost response. Retrying it must not
   duplicate rows.
 - `busy`: the first `COPY INTO` request receives HTTP 429 with `Retry-After`.
+- `echo_id`: submission reflects the Basic credential in a pending statement ID.
 - `echo`: `COPY INTO` fails with a message that repeats the `Authorization`
   header of the request, to check that diagnostics censor credentials.
 - `stuck`: polling and cancellation responses stall for 12 seconds.
@@ -91,6 +93,7 @@ from ._utils import start_http_server
 TOKEN = "dapi-test-token"
 CLIENT_ID = "sp-client-id"
 CLIENT_SECRET = "sp-client-secret"
+BASIC_PAYLOAD = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
 WAREHOUSE_ID = "abcdef0123456789"
 VOLUMES = ["main/security/staging"]
 TABLES = [
@@ -406,6 +409,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def route(self, method: str, body: bytes) -> None:
+        assert BASIC_PAYLOAD not in unquote(self.path), "credential in request URL"
         url = urlsplit(self.path)
         path = url.path
         if path == "/oidc/v1/token" and method == "POST":
@@ -480,8 +484,7 @@ class Handler(BaseHTTPRequestHandler):
         form = parse_qs(body.decode())
         assert form.get("grant_type") == ["client_credentials"], form
         assert form.get("scope") == ["all-apis"], form
-        expected = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
-        if self.headers.get("Authorization") != f"Basic {expected}":
+        if self.headers.get("Authorization") != f"Basic {BASIC_PAYLOAD}":
             self.reply(
                 401,
                 {
@@ -617,18 +620,27 @@ class Handler(BaseHTTPRequestHandler):
                 200, {"statement_id": statement_id, "status": {"state": "RUNNING"}}
             )
             return
-        if table == "slow":
+        authorization = self.headers.get("Authorization", "")
+        echo_oauth = table == "echo" and authorization.startswith("Bearer oauth-token-")
+        if table == "echo_id":
+            # Never send this value back in a poll or cancellation URL.
+            self.reply(
+                200, {"statement_id": BASIC_PAYLOAD, "status": {"state": "PENDING"}}
+            )
+            return
+        if table in ("slow", "mismatched") or echo_oauth:
             with self.mock.lock:
                 self.mock.pending[statement_id] = {
                     "statement": statement,
                     "polls": 0,
                 }
+                if echo_oauth:
+                    self.mock.pending[statement_id]["authorization"] = authorization
             self.reply(
                 200, {"statement_id": statement_id, "status": {"state": "PENDING"}}
             )
             return
         if table == "echo" and statement.startswith("COPY"):
-            authorization = self.headers.get("Authorization", "")
             self.reply(
                 200,
                 {
@@ -658,6 +670,11 @@ class Handler(BaseHTTPRequestHandler):
                 f"Statement {statement_id} does not exist.",
             )
             return
+        if _statement_table(pending["statement"]) == "mismatched":
+            self.reply(
+                200, {"statement_id": "unrelated", "status": {"state": "SUCCEEDED"}}
+            )
+            return
         if pending.get("stuck"):
             # Poll and cancel calls both outlive the test deadline.
             if self.mock.stalled_at is None:
@@ -669,6 +686,10 @@ class Handler(BaseHTTPRequestHandler):
                 200, {"statement_id": statement_id, "status": {"state": "CANCELED"}}
             )
             return
+        if polls == 1 and "authorization" in pending:
+            pending["first_poll"] = self.headers["Authorization"].removeprefix(
+                "Bearer "
+            )
         if polls == 1 or pending.get("stuck"):
             self.reply(
                 200, {"statement_id": statement_id, "status": {"state": "RUNNING"}}
@@ -677,6 +698,24 @@ class Handler(BaseHTTPRequestHandler):
         with self.mock.lock:
             del self.mock.pending[statement_id]
         statement = pending["statement"]
+        if _statement_table(statement) == "echo":
+            # Reflect the submission and both poll credentials after two refreshes.
+            token = self.headers["Authorization"].removeprefix("Bearer ")
+            self.reply(
+                200,
+                {
+                    "statement_id": statement_id,
+                    "status": {
+                        "state": "FAILED",
+                        "sql_state": CLIENT_SECRET,
+                        "error": {
+                            "error_code": pending["first_poll"],
+                            "message": f"rejected {pending['authorization']} on poll with {token}",
+                        },
+                    },
+                },
+            )
+            return
         self.reply(
             200, self.run(statement_id, statement, _statement_table(statement), 1)
         )

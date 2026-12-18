@@ -1,0 +1,7 @@
+error: invalid volume path: volume path must have the form `/Volumes/catalog/schema/volume`
+ --> tests/operators/to_databricks/validation/error_volume_root.tql:8:10
+  |
+8 |   volume="/Volumes/",
+  |          ^^^^^^^^^^^
+  |
+  = hint: use a path like `/Volumes/catalog/schema/volume`
