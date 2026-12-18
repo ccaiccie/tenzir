@@ -1,0 +1,7 @@
+error: invalid table name: table name cannot contain a period, even when quoted
+ --> tests/operators/to_databricks/validation/error_table_quoted_dot.tql:5:15
+  |
+5 | to_databricks "main.security.`dns.logs`",
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: use a name like `catalog.schema.table`
