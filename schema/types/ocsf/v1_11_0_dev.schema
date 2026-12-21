@@ -36,10 +36,12 @@ type _ocsf.v1_11_0_dev.object.account = record{
 
 // The Actor object contains details about the user, role, application, service,
 // or process that initiated or performed a specific activity. Note that Actor
-// is not the threat actor of a campaign but may be part of a campaign. When the
-// initiator of the activity is an autonomous AI agent, apply the
-// <code>ai_operation</code> profile and populate
-// <code>ai_operation.ai_agent</code> rather than describing the agent here.
+// is not the threat actor of a campaign but may be part of a campaign. When an
+// autonomous AI agent initiated the activity, describe the agent in
+// <code>ai_agent</code> (from the <code>ai_operation</code> profile) and use
+// <code>actor</code> for the security principal the activity was authenticated
+// or authorized as: the delegating user, or the agent's own service or workload
+// identity when it acted alone.
 type _ocsf.v1_11_0_dev.object.actor = record{
   app_name: string #recommended,
   app_uid: string #recommended,
@@ -4007,9 +4009,9 @@ type _ocsf.v1_11_0_dev.api_activity = record{
   action_id: int64 #recommended #profile=security_control #enum=10af4c36 #sibling=action,
   activity_id: int64 #required #enum=689c95dd #sibling=activity_name,
   activity_name: string #optional,
-  actor: _ocsf.v1_11_0_dev.object.actor #required,
+  actor: _ocsf.v1_11_0_dev.object.actor #recommended,
   additional_firewall_rules: list<_ocsf.v1_11_0_dev.object.firewall_rule_evaluation> #optional #profile=security_control,
-  ai_agent: _ocsf.v1_11_0_dev.object.ai_agent #optional #profile=ai_operation,
+  ai_agent: _ocsf.v1_11_0_dev.object.ai_agent #recommended,
   ai_capability: _ocsf.v1_11_0_dev.object.ai_capability #optional #profile=ai_operation,
   ai_model: _ocsf.v1_11_0_dev.object.ai_model #recommended #profile=ai_operation,
   ai_status: _ocsf.v1_11_0_dev.object.ai_status #optional #profile=ai_operation,
@@ -4071,7 +4073,7 @@ type _ocsf.v1_11_0_dev.api_activity = record{
   type_name: string #optional,
   type_uid: int64 #required #enum=08748b3f #sibling=type_name,
   unmapped: null #variant #must_be_record #optional #nullify_empty_records,
-}
+} #at_least_one=actor|ai_agent
 
 // Application Error events describe issues with an applications. The error
 // message should be put in the event's <code>message</code> attribute. The
