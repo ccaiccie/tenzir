@@ -8,13 +8,26 @@
 
 #include "tenzir/async/blocking_executor.hpp"
 
+#include "tenzir/detail/assert.hpp"
+
+#include <folly/Singleton.h>
 #include <folly/executors/thread_factory/NamedThreadFactory.h>
 
 namespace tenzir {
 
+namespace {
+
+// Join the workers while folly::Init is shutting down. On Windows, DLL
+// static destructors run after the OS has terminated the other threads.
+folly::Singleton<BlockingExecutor> blocking_executor;
+
+} // namespace
+
 auto BlockingExecutor::get() -> BlockingExecutor& {
-  static BlockingExecutor instance;
-  return instance;
+  auto instance = blocking_executor.try_get();
+  TENZIR_ASSERT(instance, "the blocking executor is only available while "
+                          "`folly::Init` is alive");
+  return *instance;
 }
 
 BlockingExecutor::BlockingExecutor(BlockingExecutorConfig config)

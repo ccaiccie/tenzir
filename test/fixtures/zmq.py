@@ -30,8 +30,6 @@ class ZmqOptions:
     payload: str = '{"line":"foo"}'
     subscribe_prefix: str = ""
     send_interval_ms: int = 50
-    # Feed NDJSON over a FIFO until the subscriber observes an outgoing message.
-    input_until_received: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,14 +52,6 @@ def zmq() -> FixtureHandle:
         raise RuntimeError("zmq fixture option `mode` must be one of: bind, connect")
     if opts.send_interval_ms <= 0:
         raise RuntimeError("zmq fixture option `send_interval_ms` must be > 0")
-    if opts.input_until_received and opts.role != "subscriber":
-        raise RuntimeError("zmq fixture input requires a subscriber")
-    input_path = None
-    if opts.input_until_received:
-        input_fd, input_path = tempfile.mkstemp(prefix="zmq-input-", suffix=".fifo")
-        os.close(input_fd)
-        os.unlink(input_path)
-        os.mkfifo(input_path)
     endpoint = f"tcp://{_HOST}:{find_free_port()}"
     ready_fd, ready_path = tempfile.mkstemp(prefix="zmq-ready-", suffix=".flag")
     os.close(ready_fd)
@@ -72,7 +62,6 @@ def zmq() -> FixtureHandle:
         prefix="zmq-helper-", suffix=".log"
     )
     os.close(helper_log_fd)
-    helper_stdout = open(helper_log_path, "wb")
     cmd = [
         sys.executable,
         str(_HELPER),
@@ -93,18 +82,16 @@ def zmq() -> FixtureHandle:
         "--subscribe-prefix",
         opts.subscribe_prefix,
     ]
-    if input_path is not None:
-        cmd.extend(["--input-fifo", input_path])
-    proc = subprocess.Popen(
-        cmd,
-        stdout=helper_stdout,
-        stderr=subprocess.STDOUT,
-        close_fds=True,
-    )
+    with open(helper_log_path, "wb") as helper_stdout:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=helper_stdout,
+            stderr=subprocess.STDOUT,
+            close_fds=True,
+        )
     deadline = time.monotonic() + _STARTUP_TIMEOUT
     while not os.path.exists(ready_path):
         if proc.poll() is not None:
-            helper_stdout.close()
             log = Path(helper_log_path).read_text(errors="replace")
             raise RuntimeError(
                 f"zmq fixture helper exited with code {proc.returncode}: {log}"
@@ -112,7 +99,6 @@ def zmq() -> FixtureHandle:
         if time.monotonic() >= deadline:
             proc.terminate()
             proc.wait(timeout=2)
-            helper_stdout.close()
             log = Path(helper_log_path).read_text(errors="replace")
             raise RuntimeError(f"zmq fixture helper did not become ready: {log}")
         time.sleep(_STARTUP_POLL_INTERVAL)
@@ -121,8 +107,6 @@ def zmq() -> FixtureHandle:
         "ZMQ_ENDPOINT": endpoint,
         "ZMQ_FILE": capture_path,
     }
-    if input_path is not None:
-        env["ZMQ_INPUT_FIFO"] = input_path
 
     def _helper_diagnostics() -> str:
         status = "is still running"
@@ -180,9 +164,8 @@ def zmq() -> FixtureHandle:
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=5)
-        helper_stdout.close()
-        for path in (ready_path, capture_path, helper_log_path, input_path):
-            if path is not None and os.path.exists(path):
+        for path in (ready_path, capture_path, helper_log_path):
+            if os.path.exists(path):
                 os.remove(path)
 
     return FixtureHandle(

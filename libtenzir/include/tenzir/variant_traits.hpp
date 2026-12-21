@@ -14,7 +14,6 @@
 #include "tenzir/type_traits.hpp"
 
 #include <caf/detail/is_complete.hpp>
-#include <caf/detail/pretty_type_name.hpp>
 
 #include <algorithm>
 #include <functional>

@@ -20,8 +20,6 @@
 #include <tenzir/detail/overload.hpp>
 #include <tenzir/detail/path.hpp>
 #include <tenzir/detail/posix.hpp>
-#include <tenzir/detail/preserved_fds.hpp>
-#include <tenzir/detail/scope_guard.hpp>
 #include <tenzir/detail/strip_leading_indentation.hpp>
 #include <tenzir/error.hpp>
 #include <tenzir/generator.hpp>
@@ -46,8 +44,6 @@
 #include <arrow/io/api.h>
 #include <arrow/ipc/api.h>
 #include <boost/algorithm/string.hpp>
-#include <boost/asio.hpp>
-#include <boost/interprocess/sync/named_semaphore.hpp>
 #include <caf/actor_system_config.hpp>
 #include <caf/settings.hpp>
 
@@ -60,35 +56,12 @@
 #include <system_error>
 #include <unistd.h>
 
-#if __has_include(<boost/process/v1/child.hpp>)
-
-#  include <boost/process/v1/args.hpp>
-#  include <boost/process/v1/async.hpp>
-#  include <boost/process/v1/async_system.hpp>
-#  include <boost/process/v1/child.hpp>
-#  include <boost/process/v1/cmd.hpp>
-#  include <boost/process/v1/env.hpp>
-#  include <boost/process/v1/environment.hpp>
-#  include <boost/process/v1/error.hpp>
-#  include <boost/process/v1/exe.hpp>
-#  include <boost/process/v1/group.hpp>
-#  include <boost/process/v1/handles.hpp>
-#  include <boost/process/v1/io.hpp>
-#  include <boost/process/v1/pipe.hpp>
+#if __has_include(<boost/process/v1/search_path.hpp>)
 #  include <boost/process/v1/search_path.hpp>
-#  include <boost/process/v1/shell.hpp>
-#  include <boost/process/v1/spawn.hpp>
-#  include <boost/process/v1/start_dir.hpp>
-#  include <boost/process/v1/system.hpp>
-
 namespace bp = boost::process::v1;
-
 #else
-
-#  include <boost/process.hpp>
-
+#  include <boost/process/search_path.hpp>
 namespace bp = boost::process;
-
 #endif
 
 namespace tenzir::plugins::python {
@@ -178,7 +151,6 @@ constexpr auto error_pipe_child_fd = 4;
 
 struct python_runtime {
   std::filesystem::path python_executable;
-  bp::environment env = boost::this_process::environment();
   Option<std::filesystem::path> venv;
   Option<std::string> virtual_env;
   Option<std::string> uv_cache_dir;
@@ -200,7 +172,11 @@ auto process_path_env() -> std::vector<bp::filesystem::path> {
   }
   auto path = std::string_view{*raw_path};
   while (true) {
+#ifdef _WIN32
+    auto separator = path.find(';');
+#else
     auto separator = path.find(':');
+#endif
     auto entry
       = separator == std::string_view::npos ? path : path.substr(0, separator);
     if (not entry.empty()) {
@@ -232,32 +208,6 @@ auto bundled_python_version(const std::filesystem::path& python_dir)
   return version;
 }
 
-/// Returns the major.minor version of the interpreter at `python`.
-auto interpreter_version(const std::filesystem::path& python,
-                         bp::environment& env) -> Option<std::string> {
-  auto out = bp::ipstream{};
-  auto invocation = std::vector<std::string>{
-    python.string(),
-    "-c",
-    "import sys; print('{}.{}'.format(*sys.version_info[:2]))",
-  };
-  if (bp::system(invocation, env, bp::std_out > out,
-                 detail::preserved_fds{{STDOUT_FILENO}},
-                 bp::detail::limit_handles_{})
-      != 0) {
-    return None{};
-  }
-  auto version = std::string{};
-  if (not std::getline(out, version)) {
-    return None{};
-  }
-  boost::algorithm::trim(version);
-  if (version.empty()) {
-    return None{};
-  }
-  return version;
-}
-
 /// Drops the wheels a venv running `actual` cannot install because they were
 /// built for exactly the interpreter version `required`. The portable wheels
 /// stay; uv resolves matching binary builds from PyPI in their stead.
@@ -276,22 +226,6 @@ auto drop_incompatible_wheels(std::vector<std::string>& bundled_wheels,
 }
 
 using code_or_path_t = located<std::variant<std::filesystem::path, secret>>;
-
-auto drain_pipe(bp::ipstream& pipe) -> std::string {
-  auto result = std::string{};
-  if (pipe.peek() == bp::ipstream::traits_type::eof()) {
-    return result;
-  }
-  auto line = std::string{};
-  while (std::getline(pipe, line)) {
-    if (not result.empty()) {
-      result += '\n';
-    }
-    result += line;
-  }
-  boost::trim(result);
-  return result;
-}
 
 auto find_wheel(const std::filesystem::path& directory,
                 std::string_view project) -> Option<std::filesystem::path> {
@@ -358,14 +292,76 @@ auto make_subprocess_env(const python_runtime& runtime)
   return result;
 }
 
-auto prepare_runtime(const config& config, std::string_view requirements,
-                     diagnostic_handler& dh, const caf::settings& system_config,
-                     location operator_location) -> failure_or<python_runtime> {
-  auto implicit_requirements = std::string{};
-  auto bundled_wheels = std::vector<std::string>{};
+/// Runs a setup command to completion. Returns its exit status, or -1 if it
+/// did not start, together with what it wrote to stderr if `capture_stderr` is
+/// set and to stdout otherwise. The other stream stays connected to Tenzir's.
+auto run_setup(std::vector<std::string> argv, python_runtime const& runtime,
+               bool capture_stderr) -> Task<std::pair<int, std::string>> {
+  auto spec = SubprocessSpec{
+    .argv = std::move(argv),
+    .env = make_subprocess_env(runtime),
+    .stdin_mode = PipeMode::dev_null,
+    .stdout_mode = capture_stderr ? PipeMode::inherit : PipeMode::pipe,
+    .stderr_mode = capture_stderr ? PipeMode::pipe : PipeMode::inherit,
+    .pipe_input_fds = {},
+    .pipe_output_fds = {},
+  };
+  try {
+    auto process = co_await Subprocess::spawn(std::move(spec));
+    auto& pipe
+      = capture_stderr ? *process.stderr_pipe() : *process.stdout_pipe();
+    auto output = std::string{};
+    while (auto chunk = co_await pipe.read_chunk()) {
+      output.append(reinterpret_cast<char const*>((*chunk)->data()),
+                    (*chunk)->size());
+    }
+    auto status = co_await process.wait();
+    boost::trim(output);
+    co_return std::pair{
+      status.exited() ? static_cast<int>(status.exitStatus()) : -1,
+      std::move(output),
+    };
+  } catch (std::exception const& e) {
+    co_return std::pair{-1, std::string{e.what()}};
+  }
+}
+
+auto interpreter_version(const std::filesystem::path& python,
+                         python_runtime const& runtime)
+  -> Task<Option<std::string>> {
+  auto [status, version] = co_await run_setup(
+    {
+      python.string(),
+      "-c",
+      "import sys; print('{}.{}'.format(*sys.version_info[:2]))",
+    },
+    runtime, false);
+  if (status != 0 or version.empty()) {
+    co_return None{};
+  }
+  co_return version;
+}
+
+/// What the setup commands of a Python runtime start from.
+struct runtime_layout {
+  python_runtime runtime;
+  std::string implicit_requirements;
+  std::vector<std::string> bundled_wheels;
+  Option<std::string> required_version;
+  std::filesystem::path uv_executable;
+};
+
+/// Finds the interpreter, the bundled wheels, and uv, and creates an empty
+/// directory for the venv if the configuration asks for one. Blocks on the
+/// file system, so call it on the blocking executor.
+auto locate_runtime(const config& config, diagnostic_handler& dh,
+                    const caf::settings& system_config,
+                    location operator_location) -> failure_or<runtime_layout> {
+  auto layout = runtime_layout{};
+  auto& runtime = layout.runtime;
   const auto python_dir = detail::install_datadir() / "python";
   if (config.implicit_requirements) {
-    implicit_requirements = *config.implicit_requirements;
+    layout.implicit_requirements = *config.implicit_requirements;
   } else if (find_wheel(python_dir, "tenzir-operator")) {
     std::error_code ec;
     for (const auto& entry :
@@ -379,15 +375,20 @@ auto prepare_runtime(const config& config, std::string_view requirements,
       if (entry.path().extension() != ".whl") {
         continue;
       }
-      bundled_wheels.push_back(detail::path_to_utf8(entry.path()));
+      layout.bundled_wheels.push_back(detail::path_to_utf8(entry.path()));
     }
   } else {
-    implicit_requirements = "tenzir-operator";
+    layout.implicit_requirements = "tenzir-operator";
   }
-  auto runtime = python_runtime{};
   auto process_path = process_path_env();
   runtime.python_executable
     = std::filesystem::path{bp::search_path("python3", process_path).string()};
+#ifdef _WIN32
+  if (runtime.python_executable.empty()) {
+    runtime.python_executable
+      = bp::search_path("python", process_path).string();
+  }
+#endif
   if (runtime.python_executable.empty()) {
     diagnostic::error("Failed to find python3")
       .primary(operator_location)
@@ -395,7 +396,20 @@ auto prepare_runtime(const config& config, std::string_view requirements,
     return failure::promise();
   }
   if (not config.create_venvs) {
-    return runtime;
+    return layout;
+  }
+#if TENZIR_ENABLE_BUNDLED_UV
+  layout.uv_executable = detail::install_libexecdir() / "uv";
+#else
+  layout.uv_executable = bp::search_path("uv").string();
+#endif
+  if (layout.uv_executable.empty()) {
+    diagnostic::error("Failed to find uv").primary(operator_location).emit(dh);
+    return failure::promise();
+  }
+  // Pin the venv to the interpreter version the bundled wheels require.
+  if (not layout.bundled_wheels.empty()) {
+    layout.required_version = bundled_python_version(python_dir);
   }
   auto venv_base_dir = std::filesystem::path{};
   if (const auto* cache_dir
@@ -408,7 +422,7 @@ auto prepare_runtime(const config& config, std::string_view requirements,
   auto ec = std::error_code{};
   std::filesystem::create_directories(venv_base_dir, ec);
   auto venv = fmt::format("{}/uvenv-XXXXXX", venv_base_dir.string());
-  if (mkdtemp(venv.data()) == nullptr) {
+  if (::mkdtemp(venv.data()) == nullptr) {
     diagnostic::error("{}", detail::describe_errno())
       .primary(operator_location)
       .note("failed to create a unique directory for the python virtual "
@@ -418,59 +432,45 @@ auto prepare_runtime(const config& config, std::string_view requirements,
     return failure::promise();
   }
   runtime.venv = std::filesystem::path{venv};
-  auto cleanup_venv
-    = detail::scope_guard{[venv_path = *runtime.venv]() noexcept {
-        auto ignored = std::error_code{};
-        std::filesystem::remove_all(venv_path, ignored);
-      }};
-  runtime.env["VIRTUAL_ENV"] = venv;
   runtime.virtual_env = venv;
   runtime.uv_cache_dir
     = (venv_base_dir.parent_path() / "cache" / "uv").string();
-  runtime.env["UV_CACHE_DIR"] = *runtime.uv_cache_dir;
-#if TENZIR_ENABLE_BUNDLED_UV
-  auto uv_executable = detail::install_libexecdir() / "uv";
-#else
-  auto uv_executable = bp::search_path("uv");
-#endif
-  if (uv_executable.empty()) {
-    diagnostic::error("Failed to find uv").primary(operator_location).emit(dh);
-    return failure::promise();
-  }
+  return layout;
+}
+
+/// Creates the venv in the directory that `locate_runtime` made, and installs
+/// the requirements into it.
+auto install_runtime(runtime_layout layout, std::string requirements,
+                     diagnostic_handler& dh, location operator_location)
+  -> Task<failure_or<python_runtime>> {
+  auto& runtime = layout.runtime;
   auto venv_invocation = std::vector<std::string>{
-    uv_executable.string(),
+    layout.uv_executable.string(),
     "venv",
     runtime.venv->string(),
   };
-  // Pin the venv to the interpreter version the bundled wheels require. An
-  // explicitly configured interpreter wins: the container images point
-  // UV_PYTHON at their bundled interpreter, which uv must keep using so that
-  // venv creation works without network access.
-  const auto required_version = bundled_wheels.empty()
-                                  ? Option<std::string>{}
-                                  : bundled_python_version(python_dir);
+  // An explicitly configured interpreter wins over the version the bundled
+  // wheels require: the container images point UV_PYTHON at their bundled
+  // interpreter, which uv must keep using so that venv creation works without
+  // network access.
   auto pinned = false;
-  if (required_version and not detail::getenv("UV_PYTHON")) {
+  if (layout.required_version and not detail::getenv("UV_PYTHON")) {
     venv_invocation.push_back("--python");
-    venv_invocation.push_back(*required_version);
+    venv_invocation.push_back(*layout.required_version);
     pinned = true;
   }
-  auto create_venv
-    = [&](const std::vector<std::string>& invocation) -> Option<std::string> {
+  auto create_venv =
+    [&](
+      const std::vector<std::string>& invocation) -> Task<Option<std::string>> {
     TENZIR_VERBOSE("creating a python venv with: '{}'",
                    fmt::join(invocation, "' '"));
-    auto venv_err = bp::ipstream{};
-    auto child = bp::child{invocation, runtime.env, bp::std_err > venv_err,
-                           detail::preserved_fds{{STDERR_FILENO}},
-                           bp::detail::limit_handles_{}};
-    auto error = drain_pipe(venv_err);
-    child.wait();
-    if (child.exit_code() != 0) {
-      return error;
+    auto [status, error] = co_await run_setup(invocation, runtime, true);
+    if (status != 0) {
+      co_return error;
     }
-    return None{};
+    co_return None{};
   };
-  auto venv_error = create_venv(venv_invocation);
+  auto venv_error = co_await create_venv(venv_invocation);
   if (venv_error and pinned) {
     // The pinned interpreter is unavailable: none is installed and uv could
     // not download one. Fall back to whatever interpreter uv finds; the
@@ -478,77 +478,96 @@ auto prepare_runtime(const config& config, std::string_view requirements,
     diagnostic::warning("failed to provision Python {} for the bundled "
                         "wheels; falling back to the default interpreter and "
                         "resolving dependencies from PyPI",
-                        *required_version)
+                        *layout.required_version)
       .primary(operator_location)
       .note("{}", *venv_error)
       .emit(dh);
     venv_invocation.resize(venv_invocation.size() - 2);
     venv_invocation.push_back("--clear");
-    venv_error = create_venv(venv_invocation);
+    venv_error = co_await create_venv(venv_invocation);
   }
   if (venv_error) {
     diagnostic::error("{}", *venv_error)
       .primary(operator_location)
       .note("failed to create virtualenv")
       .emit(dh);
-    return failure::promise();
+    co_return failure::promise();
   }
+#ifdef _WIN32
+  const auto venv_python = *runtime.venv / "Scripts" / "python.exe";
+#else
   const auto venv_python = *runtime.venv / "bin" / "python3";
+#endif
   // An explicit UV_PYTHON override or the fallback interpreter may not match
   // the version the bundled binary wheels were built for.
-  drop_incompatible_wheels(bundled_wheels, required_version,
-                           interpreter_version(venv_python, runtime.env));
+  drop_incompatible_wheels(layout.bundled_wheels, layout.required_version,
+                           co_await interpreter_version(venv_python, runtime));
   runtime.uv_python = venv_python.string();
-  runtime.env["UV_PYTHON"] = *runtime.uv_python;
   auto run_install
-    = [&](auto args, std::string_view error_note) -> failure_or<void> {
-    using std::begin;
-    using std::end;
-    auto first = begin(args);
-    auto last = end(args);
-    if (first == last) {
-      return {};
+    = [&](std::vector<std::string> args,
+          std::string_view error_note) -> Task<failure_or<void>> {
+    if (args.empty()) {
+      co_return {};
     }
     auto invocation = std::vector<std::string>{
-      uv_executable.string(), "pip", "install", "--python",
+      layout.uv_executable.string(), "pip", "install", "--python",
       venv_python.string(),
     };
-    invocation.insert(invocation.end(), std::make_move_iterator(first),
-                      std::make_move_iterator(last));
-    auto install_err = bp::ipstream{};
+    invocation.insert(invocation.end(), std::make_move_iterator(args.begin()),
+                      std::make_move_iterator(args.end()));
     TENZIR_VERBOSE("installing python modules with: '{}'",
                    fmt::join(invocation, "' '"));
-    auto child
-      = bp::child{invocation, runtime.env, bp::std_err > install_err,
-                  detail::preserved_fds{{STDOUT_FILENO, STDERR_FILENO}},
-                  bp::detail::limit_handles_{}};
-    auto error = drain_pipe(install_err);
-    child.wait();
-    if (child.exit_code() != 0) {
+    auto [status, error] = co_await run_setup(invocation, runtime, true);
+    if (status != 0) {
       diagnostic::error("{}", error)
         .primary(operator_location)
         .note("{}", error_note)
         .emit(dh);
-      return failure::promise();
+      co_return failure::promise();
     }
-    return {};
+    co_return {};
   };
-  if (not implicit_requirements.empty()) {
-    auto implicit_vec = detail::split_escaped(implicit_requirements, " ", "\\");
-    TRY(run_install(std::move(implicit_vec),
-                    "failed to install implicit requirements"));
-  } else if (not bundled_wheels.empty()) {
-    TRY(run_install(std::move(bundled_wheels),
-                    "failed to install bundled Python wheels"));
+  if (not layout.implicit_requirements.empty()) {
+    CO_TRY(co_await run_install(
+      detail::split_escaped(layout.implicit_requirements, " ", "\\"),
+      "failed to install implicit requirements"));
+  } else if (not layout.bundled_wheels.empty()) {
+    CO_TRY(co_await run_install(std::move(layout.bundled_wheels),
+                                "failed to install bundled Python wheels"));
   }
   if (not requirements.empty()) {
-    auto requirements_vec = detail::split(requirements, " ");
-    TRY(run_install(to_strings(std::move(requirements_vec)),
-                    "failed to install additional requirements"));
+    CO_TRY(co_await run_install(to_strings(detail::split(requirements, " ")),
+                                "failed to install additional requirements"));
   }
   runtime.python_executable = venv_python;
-  cleanup_venv.disable();
-  return runtime;
+  co_return std::move(runtime);
+}
+
+/// Prepares the interpreter that runs the operator's code, in a fresh venv
+/// unless the configuration disables venvs.
+auto prepare_runtime(config config, std::string requirements,
+                     diagnostic_handler& dh, caf::settings system_config,
+                     location operator_location)
+  -> Task<failure_or<python_runtime>> {
+  auto layout = co_await spawn_blocking([&] {
+    return locate_runtime(config, dh, system_config, operator_location);
+  });
+  if (not layout) {
+    co_return failure::promise();
+  }
+  if (not layout->runtime.venv) {
+    co_return std::move(layout->runtime);
+  }
+  auto venv = *layout->runtime.venv;
+  auto result = co_await folly::coro::co_awaitTry(install_runtime(
+    std::move(*layout), std::move(requirements), dh, operator_location));
+  if (result.hasException() or not *result) {
+    co_await spawn_blocking([venv = std::move(venv)] {
+      auto ignored = std::error_code{};
+      std::filesystem::remove_all(venv, ignored);
+    });
+  }
+  co_return std::move(result).value();
 }
 
 class Python final : public Operator<table_slice, table_slice> {
@@ -585,14 +604,10 @@ public:
       auto config = config_;
       auto operator_location = args_.operator_location;
       auto system_config = caf::content(ctx.actor_system().config());
-      auto runtime = co_await spawn_blocking(
-        [config = std::move(config), requirements = std::move(requirements),
-         dh = diagnostic_handler_ref{ctx.dh()},
-         operator_location = std::move(operator_location),
-         system_config = std::move(system_config)]() mutable {
-          return prepare_runtime(config, requirements, dh, system_config,
-                                 operator_location);
-        });
+      auto runtime
+        = co_await prepare_runtime(std::move(config), std::move(requirements),
+                                   ctx.dh(), std::move(system_config),
+                                   std::move(operator_location));
       if (not runtime) {
         lifecycle_ = Lifecycle::done;
         co_return;

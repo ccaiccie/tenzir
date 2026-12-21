@@ -3,8 +3,6 @@ fixtures:
   - zmq:
       role: subscriber
       mode: connect
-      input_until_received: true
-      payload: '{"line":"hello-from-serve_zmq"}'
 skip:
   on: fixture-unavailable
 assertions:
@@ -14,8 +12,10 @@ assertions:
 timeout: 60
 ---
 
-// Keep one bound publisher alive until the fixture observes delivery and closes
-// the input. A monitor handshake alone does not ensure SUB readiness.
-shell "cat \"$ZMQ_INPUT_FIFO\""
+// Keep the publisher alive until the subscriber has recorded an actual delivery.
+shell r#"while [ ! -s "$ZMQ_FILE" ]; do
+  echo '{"line":"hello-from-serve_zmq"}'
+  sleep 0.1
+done"#
 read_ndjson
 serve_zmq env("ZMQ_ENDPOINT"), encoding="ndjson", monitor=true

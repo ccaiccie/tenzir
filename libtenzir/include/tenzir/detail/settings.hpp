@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "caf/detail/pretty_type_name.hpp"
 #include "tenzir/error.hpp"
 #include "tenzir/logger.hpp"
 #include "tenzir/merge_lists.hpp"

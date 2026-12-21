@@ -15,7 +15,6 @@
 #include "tenzir/logger.hpp"
 #include "tenzir/variant_traits.hpp"
 
-#include <caf/detail/pretty_type_name.hpp>
 #include <fmt/format.h>
 
 #include <variant>

@@ -29,7 +29,6 @@
 
 #include <boost/core/detail/string_view.hpp>
 #include <caf/deep_to_string.hpp>
-#include <caf/detail/pretty_type_name.hpp>
 #include <fmt/chrono.h>
 #include <fmt/ranges.h>
 #include <spdlog/spdlog.h>

@@ -12,7 +12,6 @@
 
 #include "tenzir/detail/type_traits.hpp"
 
-#include <caf/detail/pretty_type_name.hpp>
 #include <spdlog/spdlog.h>
 
 #include <memory>
@@ -39,9 +38,7 @@ void shutdown_spdlog() noexcept;
 /// Returns the process-wide logger that the `TENZIR_*` logging macros use.
 std::shared_ptr<spdlog::logger>& logger();
 
-inline auto pretty_type_name(const char* n) -> std::string {
-  return caf::detail::pretty_type_name(n);
-}
+auto pretty_type_name(const char* name) -> std::string;
 
 inline auto pretty_type_name(const std::type_info& i) -> std::string {
   return pretty_type_name(i.name());

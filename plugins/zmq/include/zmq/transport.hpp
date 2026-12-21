@@ -83,6 +83,7 @@ public:
 
 private:
   class Monitor;
+  struct State;
 
   auto ensure_socket() -> caf::expected<void>;
 
@@ -93,8 +94,7 @@ private:
   auto make_error() const -> caf::error;
 
   SocketRole role_;
-  Option<::zmq::socket_t> socket_;
-  std::unique_ptr<Monitor> monitor_;
+  std::unique_ptr<State> state_;
   size_t num_peers_ = 0;
   mutable std::string last_error_;
 };

@@ -52,15 +52,14 @@ class Socket::Monitor {
 public:
   Monitor() = default;
 
-  explicit Monitor(::zmq::socket_t& socket) {
+  Monitor(::zmq::context_t& context, ::zmq::socket_t& socket) {
     auto endpoint = fmt::format("inproc://monitor-{}", uuid::random());
     int rc
       = zmq_socket_monitor(socket.handle(), endpoint.c_str(), ZMQ_EVENT_ALL);
     if (rc != 0) {
       throw ::zmq::error_t{};
     }
-    monitor_socket_
-      = ::zmq::socket_t{global_context(), ::zmq::socket_type::pair};
+    monitor_socket_ = ::zmq::socket_t{context, ::zmq::socket_type::pair};
     monitor_socket_.connect(endpoint.c_str());
   }
 
@@ -170,6 +169,20 @@ auto prepend_prefix(chunk_ptr payload, std::string_view prefix)
   return chunk::make(std::move(buffer));
 }
 
+struct Socket::State {
+  explicit State(SocketRole role)
+    : context{global_context()},
+      socket{*context, role == SocketRole::publisher
+                         ? ::zmq::socket_type::pub
+                         : ::zmq::socket_type::sub} {
+    socket.set(::zmq::sockopt::linger, 0);
+  }
+
+  std::shared_ptr<::zmq::context_t> context;
+  ::zmq::socket_t socket;
+  std::unique_ptr<Monitor> monitor;
+};
+
 Socket::Socket(SocketRole role) : role_{role} {
 }
 
@@ -184,7 +197,8 @@ auto Socket::enable_peer_monitoring() -> caf::expected<void> {
     if (auto err = ensure_socket(); not err) {
       return err;
     }
-    monitor_ = std::make_unique<Monitor>(*socket_);
+    state_->monitor
+      = std::make_unique<Monitor>(*state_->context, state_->socket);
     return {};
   } catch (const ::zmq::error_t& e) {
     return make_error(e);
@@ -200,11 +214,11 @@ auto Socket::open(ConnectionMode mode, std::string_view endpoint,
     }
     auto ms = detail::narrow_cast<int>(reconnect_interval.count());
     auto endpoint_string = std::string{endpoint};
-    socket_->set(::zmq::sockopt::reconnect_ivl, ms);
+    state_->socket.set(::zmq::sockopt::reconnect_ivl, ms);
     if (mode == ConnectionMode::bind) {
-      socket_->bind(endpoint_string.c_str());
+      state_->socket.bind(endpoint_string.c_str());
     } else {
-      socket_->connect(endpoint_string.c_str());
+      state_->socket.connect(endpoint_string.c_str());
     }
     return {};
   } catch (const ::zmq::error_t& e) {
@@ -218,7 +232,7 @@ auto Socket::set_subscription_prefix(std::string_view prefix)
     if (auto err = ensure_socket(); not err) {
       return err;
     }
-    socket_->set(::zmq::sockopt::subscribe, prefix);
+    state_->socket.set(::zmq::sockopt::subscribe, prefix);
     return {};
   } catch (const ::zmq::error_t& e) {
     return make_error(e);
@@ -228,12 +242,12 @@ auto Socket::set_subscription_prefix(std::string_view prefix)
 auto Socket::send(const chunk_ptr& chunk,
                   Option<std::chrono::milliseconds> timeout) -> caf::error {
   try {
-    TENZIR_ASSERT(socket_);
-    if (not poll(*socket_, ZMQ_POLLOUT, timeout)) {
+    TENZIR_ASSERT(state_);
+    if (not poll(state_->socket, ZMQ_POLLOUT, timeout)) {
       return caf::make_error(ec::timeout, "timed out while polling socket");
     }
     auto message = ::zmq::message_t{chunk->begin(), chunk->end()};
-    auto bytes = socket_->send(message, ::zmq::send_flags::none);
+    auto bytes = state_->socket.send(message, ::zmq::send_flags::none);
     TENZIR_ASSERT(bytes);
     return {};
   } catch (const ::zmq::error_t& e) {
@@ -244,12 +258,12 @@ auto Socket::send(const chunk_ptr& chunk,
 auto Socket::receive(Option<std::chrono::milliseconds> timeout)
   -> caf::expected<chunk_ptr> {
   try {
-    TENZIR_ASSERT(socket_);
-    if (not poll(*socket_, ZMQ_POLLIN, timeout)) {
+    TENZIR_ASSERT(state_);
+    if (not poll(state_->socket, ZMQ_POLLIN, timeout)) {
       return caf::make_error(ec::timeout, "timed out while polling socket");
     }
     auto message = std::make_shared<::zmq::message_t>();
-    auto bytes = socket_->recv(*message, ::zmq::recv_flags::none);
+    auto bytes = state_->socket.recv(*message, ::zmq::recv_flags::none);
     TENZIR_ASSERT(bytes);
     auto* data = message->data();
     auto size = message->size();
@@ -262,11 +276,11 @@ auto Socket::receive(Option<std::chrono::milliseconds> timeout)
 }
 
 auto Socket::poll_monitor(Option<std::chrono::milliseconds> timeout) -> size_t {
-  if (not monitor_) {
+  if (not monitored()) {
     return 0;
   }
   auto num_events = size_t{0};
-  for (auto& event : monitor_->events(timeout)) {
+  for (auto& event : state_->monitor->events(timeout)) {
     ++num_events;
     switch (event.event) {
       default:
@@ -285,7 +299,7 @@ auto Socket::poll_monitor(Option<std::chrono::milliseconds> timeout) -> size_t {
 }
 
 auto Socket::monitored() const -> bool {
-  return monitor_ != nullptr;
+  return state_ and state_->monitor;
 }
 
 auto Socket::num_peers() const -> size_t {
@@ -297,14 +311,11 @@ auto Socket::last_error() const -> const std::string& {
 }
 
 auto Socket::ensure_socket() -> caf::expected<void> {
-  if (socket_) {
+  if (state_) {
     return {};
   }
   try {
-    socket_.emplace(global_context(), role_ == SocketRole::publisher
-                                        ? ::zmq::socket_type::pub
-                                        : ::zmq::socket_type::sub);
-    socket_->set(::zmq::sockopt::linger, 0);
+    state_ = std::make_unique<State>(role_);
     return {};
   } catch (const ::zmq::error_t& e) {
     return make_error(e);

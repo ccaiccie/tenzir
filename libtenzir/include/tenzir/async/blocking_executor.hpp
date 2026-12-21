@@ -30,6 +30,8 @@ struct BlockingExecutorConfig {
 /// Dynamically grows when busy, shrinks when idle.
 class BlockingExecutor {
 public:
+  explicit BlockingExecutor(BlockingExecutorConfig config = {});
+
   /// Get the global instance.
   static auto get() -> BlockingExecutor&;
 
@@ -43,8 +45,6 @@ public:
   BlockingExecutor& operator=(const BlockingExecutor&) = delete;
 
 private:
-  explicit BlockingExecutor(BlockingExecutorConfig config = {});
-
   folly::CPUThreadPoolExecutor pool_;
 };
 
