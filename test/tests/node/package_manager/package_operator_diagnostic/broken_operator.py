@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert proc.returncode != 0, (proc.returncode, stdout, stderr)
     # The primary location must resolve in the operator's own file, and the
     # call site must name the pipeline that invoked it.
-    assert f"--> {operator_file}:1:" in stderr, stderr
+    assert f"--> {operator_file.as_posix()}:1:" in stderr, stderr
     assert "--> <packages/brokenpkg/boomer>:2:" in stderr, stderr
     assert "called from here" in stderr, stderr
 

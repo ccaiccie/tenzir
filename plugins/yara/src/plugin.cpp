@@ -18,6 +18,7 @@
 #include <tenzir/detail/base64.hpp>
 #include <tenzir/detail/hex_encode.hpp>
 #include <tenzir/detail/narrow.hpp>
+#include <tenzir/detail/path.hpp>
 #include <tenzir/hash/sha.hpp>
 #include <tenzir/logger.hpp>
 #include <tenzir/metered_push.hpp>
@@ -253,12 +254,14 @@ auto read_file(std::filesystem::path const& path)
   -> Result<std::string, std::string> {
   auto input = std::ifstream{path, std::ios::binary};
   if (not input) {
-    return Err{fmt::format("failed to open rule file '{}'", path.string())};
+    return Err{
+      fmt::format("failed to open rule file '{}'", detail::path_to_utf8(path))};
   }
   auto content = std::string{std::istreambuf_iterator<char>{input},
                              std::istreambuf_iterator<char>{}};
   if (input.bad()) {
-    return Err{fmt::format("failed to read rule file '{}'", path.string())};
+    return Err{
+      fmt::format("failed to read rule file '{}'", detail::path_to_utf8(path))};
   }
   return content;
 }
@@ -266,7 +269,7 @@ auto read_file(std::filesystem::path const& path)
 auto canonical_key(std::filesystem::path const& path) -> std::string {
   auto ec = std::error_code{};
   auto result = std::filesystem::weakly_canonical(path, ec);
-  return ec ? path.lexically_normal().string() : result.string();
+  return detail::path_to_utf8(ec ? path.lexically_normal() : result);
 }
 
 auto collect_rule_files(std::vector<std::string> const& paths,
@@ -275,7 +278,7 @@ auto collect_rule_files(std::vector<std::string> const& paths,
   auto result = std::vector<std::filesystem::path>{};
   auto seen = std::unordered_set<std::string>{};
   for (auto const& input : paths) {
-    auto const root = std::filesystem::path{input};
+    auto const root = detail::path_from_utf8(input);
     auto ec = std::error_code{};
     auto const status = std::filesystem::symlink_status(root, ec);
     if (ec or not std::filesystem::exists(status)) {
@@ -306,7 +309,7 @@ auto collect_rule_files(std::vector<std::string> const& paths,
       if (std::filesystem::is_symlink(entry_status)) {
         return Err{
           fmt::format("rule directory '{}' contains symbolic link '{}'", input,
-                      iterator->path().string())};
+                      detail::path_to_utf8(iterator->path()))};
       }
       auto const& path = iterator->path();
       if (std::filesystem::is_regular_file(entry_status)
@@ -340,7 +343,7 @@ auto add_include_dir(std::filesystem::path const& path,
                      std::unordered_set<std::string>& seen,
                      std::vector<std::string>& result) -> void {
   if (seen.insert(canonical_key(path)).second) {
-    result.push_back(path.string());
+    result.push_back(detail::path_to_utf8(path));
   }
 }
 
@@ -404,7 +407,7 @@ auto compile_sources(YaraSources const& sources) -> CompileOutcome {
     add_include_dir(file.parent_path(), seen_dirs, include_dirs);
   }
   for (auto const& directory : sources.include_dirs) {
-    add_include_dir(directory, seen_dirs, include_dirs);
+    add_include_dir(detail::path_from_utf8(directory), seen_dirs, include_dirs);
   }
   auto* raw_compiler = static_cast<YRX_COMPILER*>(nullptr);
   auto status
@@ -442,7 +445,7 @@ auto compile_sources(YaraSources const& sources) -> CompileOutcome {
         outcome.error = std::move(content).unwrap_err();
         return outcome;
       }
-      auto const origin = file.string();
+      auto const origin = detail::path_to_utf8(file);
       status = yrx_compiler_add_source_with_origin(
         compiler.get(), content.unwrap().c_str(), origin.c_str());
       add_failed = status != YRX_SUCCESS or add_failed;

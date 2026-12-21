@@ -10,6 +10,7 @@
 
 #include <tenzir/arc.hpp>
 #include <tenzir/async/blocking_executor.hpp>
+#include <tenzir/detail/path.hpp>
 #include <tenzir/nova/array_builder.hpp>
 #include <tenzir/nova/estimate.hpp>
 #include <tenzir/nova/events.hpp>
@@ -240,7 +241,7 @@ auto make_file_events(auto listing) -> generator<table_slice> {
     auto status_ec = std::error_code{};
     const auto status = entry.status(status_ec);
     auto event = builder.record();
-    event.field("path", entry.path().string());
+    event.field("path", detail::path_to_utf8(entry.path()));
     event.field("type", [&]() -> data_view2 {
       if (status_ec) {
         return {};
@@ -322,7 +323,7 @@ auto make_file_listing(files_args args, diagnostic_handler& dh)
   -> generator<Option<table_slice>> {
   try {
     auto ec = std::error_code{};
-    auto path = args.path ? std::filesystem::path{*args.path}
+    auto path = args.path ? detail::path_from_utf8(*args.path)
                           : std::filesystem::current_path(ec);
     if (ec) {
       diagnostic::error("{}",
@@ -355,7 +356,7 @@ auto make_file_events_nova(files_args args, diagnostic_handler& dh)
   -> generator<Option<nova::Events>> {
   try {
     auto ec = std::error_code{};
-    auto path = args.path ? std::filesystem::path{*args.path}
+    auto path = args.path ? detail::path_from_utf8(*args.path)
                           : std::filesystem::current_path(ec);
     if (ec) {
       diagnostic::error("{}",
@@ -383,7 +384,7 @@ auto make_file_events_nova(files_args args, diagnostic_handler& dh)
       auto status_ec = std::error_code{};
       auto status = entry.status(status_ec);
       auto event = builder.record();
-      event.field("path").data(entry.path().string());
+      event.field("path").data(detail::path_to_utf8(entry.path()));
       if (status_ec) {
         event.field("type").null();
         event.field("permissions").null();

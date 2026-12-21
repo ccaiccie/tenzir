@@ -8,6 +8,8 @@
 
 #include "web/restinio_server.hpp"
 
+#include <tenzir/detail/path.hpp>
+
 namespace tenzir::plugins::web {
 
 server_t make_server(server_config config, std::unique_ptr<router_t> router,
@@ -33,8 +35,10 @@ server_t make_server(server_config config, std::unique_ptr<router_t> router,
     } else {
       tls_context.set_verify_mode(asio::ssl::context::verify_none);
     }
-    tls_context.use_certificate_chain_file(config.certfile);
-    tls_context.use_private_key_file(config.keyfile, asio::ssl::context::pem);
+    tls_context.use_certificate_chain_file(
+      detail::path_to_utf8(config.certfile));
+    tls_context.use_private_key_file(detail::path_to_utf8(config.keyfile),
+                                     asio::ssl::context::pem);
     // Manually specifying DH parameters is deprecated in favor of using
     // the OpenSSL built-in defaults, but asio has not been updated to
     // expose this API so we need to use the raw context.

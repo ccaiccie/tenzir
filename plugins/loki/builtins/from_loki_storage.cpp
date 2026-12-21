@@ -31,6 +31,7 @@
 #include <tenzir/defaults.hpp>
 #include <tenzir/detail/assert.hpp>
 #include <tenzir/detail/narrow.hpp>
+#include <tenzir/detail/path.hpp>
 #include <tenzir/detail/scope_guard.hpp>
 #include <tenzir/detail/string.hpp>
 #include <tenzir/diagnostics.hpp>
@@ -1668,7 +1669,7 @@ public:
     }
     auto cache_dir = Option<std::filesystem::path>{};
     if (args_.index_cache) {
-      cache_dir = std::filesystem::path{args_.index_cache->inner};
+      cache_dir = detail::path_from_utf8(args_.index_cache->inner);
     }
     auto opened = co_await spawn_blocking(
       [url = std::move(*url), auth = std::move(auth),

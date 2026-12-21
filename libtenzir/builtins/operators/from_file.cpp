@@ -6,12 +6,10 @@
 // SPDX-FileCopyrightText: (c) 2026 The Tenzir Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-#include <tenzir/file.hpp>
+#include <tenzir/detail/local_file_path.hpp>
 #include <tenzir/object_store_operator.hpp>
 #include <tenzir/operator_plugin.hpp>
 #include <tenzir/plugin/register.hpp>
-
-#include <filesystem>
 
 namespace tenzir::plugins::from_file {
 
@@ -31,19 +29,8 @@ public:
 
 protected:
   auto open_target(OpCtx& ctx) -> Task<failure_or<SourceTarget>> override {
-    CO_TRY(auto resolved, co_await args_.url.evaluate_string(ctx, "url"));
-    auto expanded = expand_home(std::move(resolved));
-    if (not std::filesystem::path{expanded}.is_absolute()) {
-      expanded = "./" + expanded;
-    }
-    try {
-      expanded = std::filesystem::weakly_canonical(expanded);
-    } catch (std::filesystem::filesystem_error const& e) {
-      diagnostic::error("failed to canonicalize path: {}", e.what())
-        .primary(args_.url)
-        .emit(ctx.dh());
-      co_return failure::promise();
-    }
+    CO_TRY(auto expanded,
+           co_await detail::resolve_local_file_path(args_.url, ctx));
     co_return SourceTarget{LocalSourceTarget{
       .path = std::move(expanded),
       .mmap = args_.mmap.is_some(),

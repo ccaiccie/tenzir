@@ -8,6 +8,7 @@
 
 #include "tenzir/tls_options.hpp"
 
+#include "tenzir/detail/path.hpp"
 #include "tenzir/diagnostics.hpp"
 
 #include <caf/actor_system_config.hpp>
@@ -80,16 +81,17 @@ auto parse_tls_version(std::string_view version) -> caf::expected<tls_version> {
 
 auto resolve_regular_file(located<std::string> const& value,
                           std::string_view key, diagnostic_handler& dh)
-  -> failure_or<std::filesystem::path> {
+  -> failure_or<std::string> {
   auto ec = std::error_code{};
-  auto path = std::filesystem::canonical(value.inner, ec);
+  auto path
+    = std::filesystem::canonical(detail::path_from_utf8(value.inner), ec);
   if (ec or not std::filesystem::is_regular_file(path, ec)) {
     diagnostic::error("`{}` path is not a valid file", key)
       .primary(value)
       .emit(dh);
     return failure::promise();
   }
-  return path;
+  return detail::path_to_utf8(path);
 }
 
 template <typename T>
@@ -352,7 +354,7 @@ auto tls_options::validate_tls_record(diagnostic_handler& dh) const
       return {};
     }
     auto ec = std::error_code{};
-    auto path = std::filesystem::canonical(*sval, ec);
+    auto path = std::filesystem::canonical(detail::path_from_utf8(*sval), ec);
     if (ec or not std::filesystem::is_regular_file(path, ec)) {
       diagnostic::error("`tls.{}` path is not a valid file: {}", key, *sval)
         .primary(tls_->source)

@@ -16,6 +16,7 @@
 #include "tenzir/counting_file.hpp"
 #include "tenzir/detail/assert.hpp"
 #include "tenzir/detail/narrow.hpp"
+#include "tenzir/detail/path.hpp"
 #include "tenzir/diagnostics.hpp"
 #include "tenzir/fs_url_template.hpp"
 #include "tenzir/glob.hpp"
@@ -1086,7 +1087,7 @@ auto FromObjectStoreOperator<Output>::move_path(CleanupEntry const& entry,
               return {Outcome::modified, {}};
             }
           }
-          auto parent = std::filesystem::path{target}.parent_path();
+          auto parent = detail::path_from_utf8(target).parent_path();
           if (not parent.empty() and parent != ".") {
             auto ec = std::error_code{};
             std::filesystem::create_directories(parent, ec);
@@ -1095,7 +1096,8 @@ auto FromObjectStoreOperator<Output>::move_path(CleanupEntry const& entry,
             }
           }
           auto ec = std::error_code{};
-          std::filesystem::rename(entry.path, target, ec);
+          std::filesystem::rename(detail::path_from_utf8(entry.path),
+                                  detail::path_from_utf8(target), ec);
           if (not ec) {
             return {Outcome::moved, {}};
           }
@@ -1405,7 +1407,7 @@ auto FromObjectStoreOperator<Output>::spawn_scan_task(OpCtx& ctx) -> void {
               auto out = LocalScanResult{};
               auto ec = std::error_code{};
               auto it = std::filesystem::recursive_directory_iterator{
-                root,
+                detail::path_from_utf8(root),
                 std::filesystem::directory_options::follow_directory_symlink,
                 ec,
               };
@@ -1416,7 +1418,10 @@ auto FromObjectStoreOperator<Output>::spawn_scan_task(OpCtx& ctx) -> void {
               }
               auto end = std::filesystem::recursive_directory_iterator{};
               while (it != end) {
-                auto entry_path = it->path().lexically_normal().string();
+                // Globs separate path components with `/` on every platform.
+                auto const generic
+                  = it->path().lexically_normal().generic_u8string();
+                auto entry_path = std::string{generic.begin(), generic.end()};
                 struct stat est{};
                 if (::stat(entry_path.c_str(), &est) != 0) {
                   auto const err = errno;
@@ -2387,7 +2392,7 @@ auto ToObjectStoreOperator<Input>::open_stream(Partition& part,
   auto res = co_await co_match(
     *target_,
     [&](LocalSinkTarget const& local) -> Task<failure_or<SinkStream>> {
-      auto parent = std::filesystem::path{path}.parent_path();
+      auto parent = detail::path_from_utf8(path).parent_path();
       if (not parent.empty()) {
         auto dir_err
           = co_await spawn_blocking([parent]() -> Option<std::string> {
@@ -2400,7 +2405,7 @@ auto ToObjectStoreOperator<Input>::open_stream(Partition& part,
             });
         if (dir_err) {
           diagnostic::error("failed to create directory `{}`: {}",
-                            parent.string(), *dir_err)
+                            detail::path_to_utf8(parent), *dir_err)
             .primary(base_args_.url.get_location())
             .emit(dh);
           co_return failure::promise();

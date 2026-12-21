@@ -19,6 +19,7 @@
 #include "tenzir/configuration.hpp"
 #include "tenzir/defaults.hpp"
 #include "tenzir/detail/assert.hpp"
+#include "tenzir/detail/path.hpp"
 #include "tenzir/detail/scope_guard.hpp"
 #include "tenzir/detail/signal_guard.hpp"
 #include "tenzir/diagnostics.hpp"
@@ -215,7 +216,7 @@ auto load_packages_for_exec(diagnostic_handler& dh, caf::actor_system& sys,
   auto root = Option<std::filesystem::path>{};
   if (auto const* chosen = caf::get_if<std::string>(&cfg, "tenzir.workspace")) {
     if (*chosen != "none") {
-      root = std::filesystem::path{*chosen};
+      root = detail::path_from_utf8(*chosen);
     }
   } else if (unified_mode(version::major)) {
     auto ec = std::error_code{};

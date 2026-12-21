@@ -10,6 +10,7 @@
 
 #include "tenzir/concepts.hpp"
 #include "tenzir/config.hpp" // IWYU pragma: export
+#include "tenzir/detail/path.hpp"
 
 #include <arrow/util/config.h>
 #include <caf/allowed_unsafe_message_type.hpp>
@@ -114,10 +115,10 @@ template <>
 struct inspector_access<std::filesystem::path> {
   template <class Inspector>
   static auto apply(Inspector& f, std::filesystem::path& x) -> bool {
-    auto str = x.string();
+    auto str = tenzir::detail::path_to_utf8(x);
     auto result = f.apply(str);
     if constexpr (Inspector::is_loading) {
-      x = {str};
+      x = tenzir::detail::path_from_utf8(str);
     }
     return result;
   }

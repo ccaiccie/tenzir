@@ -18,6 +18,7 @@
 #include <tenzir/detail/env.hpp>
 #include <tenzir/detail/installdirs.hpp>
 #include <tenzir/detail/overload.hpp>
+#include <tenzir/detail/path.hpp>
 #include <tenzir/detail/posix.hpp>
 #include <tenzir/detail/preserved_fds.hpp>
 #include <tenzir/detail/scope_guard.hpp>
@@ -378,7 +379,7 @@ auto prepare_runtime(const config& config, std::string_view requirements,
       if (entry.path().extension() != ".whl") {
         continue;
       }
-      bundled_wheels.push_back(entry.path().string());
+      bundled_wheels.push_back(detail::path_to_utf8(entry.path()));
     }
   } else {
     implicit_requirements = "tenzir-operator";
@@ -399,7 +400,7 @@ auto prepare_runtime(const config& config, std::string_view requirements,
   auto venv_base_dir = std::filesystem::path{};
   if (const auto* cache_dir
       = get_if<std::string>(&system_config, "tenzir.cache-directory")) {
-    venv_base_dir = std::filesystem::path{*cache_dir} / "python" / "venvs";
+    venv_base_dir = detail::path_from_utf8(*cache_dir) / "python" / "venvs";
   } else {
     venv_base_dir
       = std::filesystem::temp_directory_path() / "tenzir" / "python" / "venvs";

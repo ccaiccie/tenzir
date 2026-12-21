@@ -1098,6 +1098,11 @@ auto tql_files_in(package_files const& files, std::string_view dir,
   return result;
 }
 
+auto package_filename(const std::filesystem::path& path) -> std::string {
+  const auto utf8 = path.generic_u8string();
+  return {utf8.begin(), utf8.end()};
+}
+
 } // namespace
 
 auto read_package_files(std::filesystem::path const& dir,
@@ -1122,7 +1127,7 @@ auto read_package_files(std::filesystem::path const& dir,
     auto text = std::string{
       bytes.empty() ? "" : reinterpret_cast<char const*>(bytes.data()),
       bytes.size()};
-    result.emplace(relative.generic_string(), std::move(text));
+    result.emplace(package_filename(relative), std::move(text));
   };
   for (auto name : {"package.yaml", "config.yaml", "constants.tql"}) {
     auto file = dir / name;
@@ -1187,7 +1192,8 @@ auto read_package_files(std::filesystem::path const& dir,
 auto package::load(const std::filesystem::path& dir, diagnostic_handler& dh,
                    PackageContents contents) -> failure_or<package> {
   TRY(auto files, read_package_files(dir, dh, contents));
-  return load(files, dir.string(), dir.filename().string(), dh, contents);
+  return load(files, package_filename(dir), package_filename(dir.filename()),
+              dh, contents);
 }
 
 auto package::load(package_files const& files, std::string_view origin,

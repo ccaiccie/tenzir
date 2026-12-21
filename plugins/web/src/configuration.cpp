@@ -8,6 +8,7 @@
 
 #include <tenzir/data.hpp>
 #include <tenzir/detail/installdirs.hpp>
+#include <tenzir/detail/path.hpp>
 #include <tenzir/error.hpp>
 #include <tenzir/optional.hpp>
 
@@ -63,11 +64,11 @@ caf::expected<server_config> convert_and_validate(configuration config) {
       result.require_authentication = true;
       result.require_localhost = false;
   }
-  result.certfile = config.certfile;
-  result.keyfile = config.keyfile;
+  result.certfile = detail::path_from_utf8(config.certfile);
+  result.keyfile = detail::path_from_utf8(config.keyfile);
   auto ec = std::error_code{};
   if (not config.web_root.empty()) {
-    result.webroot = config.web_root;
+    result.webroot = detail::path_from_utf8(config.web_root);
     // This doesn't help against TOCTOU errors, but at least it
     // catches obvious ones.
     if (not is_directory(*result.webroot, ec)) {

@@ -3,6 +3,9 @@
 
 #include <tenzir/engine_main.hpp>
 
+#include <boost/nowide/args.hpp>
+
 auto main(int argc, char** argv) -> int {
+  auto utf8_args = boost::nowide::args{argc, argv};
   return tenzir::engine_main(argc, argv);
 }

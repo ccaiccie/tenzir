@@ -7,29 +7,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "tenzir/config.hpp"
-#include "tenzir/nova/storage.hpp"
-
-#include <tenzir/arrow_memory_pool.hpp>
-#include <tenzir/arrow_table_slice.hpp>
-#include <tenzir/arrow_utils.hpp>
-#include <tenzir/defaults.hpp>
-#include <tenzir/detail/enumerate.hpp>
-#include <tenzir/detail/heterogeneous_string_hash.hpp>
-#include <tenzir/detail/stable_map.hpp>
-#include <tenzir/plugin/register.hpp>
-#include <tenzir/series.hpp>
-#include <tenzir/series_builder.hpp>
-#include <tenzir/tql2/eval.hpp>
-#include <tenzir/tql2/plugin.hpp>
-
-#include <arrow/compute/api.h>
-#include <boost/process/v2/environment.hpp>
-#if __has_include(<boost/process/v1/environment.hpp>)
-#  include <boost/process/v1/environment.hpp>
-#else
-#  include <boost/process/environment.hpp>
-#endif
-
 #include "tenzir/nova/array.hpp"
 #include "tenzir/nova/array_builder.hpp"
 #include "tenzir/nova/array_merge.hpp"
@@ -39,9 +16,26 @@
 #include "tenzir/nova/eval_kernel.hpp"
 #include "tenzir/nova/events.hpp"
 #include "tenzir/nova/function_plugin.hpp"
+#include "tenzir/nova/storage.hpp"
 #include "tenzir/nova/type_definition.hpp"
 #include "tenzir/nova/type_id.hpp"
 #include "tenzir/nova/type_system.hpp"
+
+#include <tenzir/arrow_memory_pool.hpp>
+#include <tenzir/arrow_table_slice.hpp>
+#include <tenzir/arrow_utils.hpp>
+#include <tenzir/defaults.hpp>
+#include <tenzir/detail/enumerate.hpp>
+#include <tenzir/detail/env.hpp>
+#include <tenzir/detail/heterogeneous_string_hash.hpp>
+#include <tenzir/detail/stable_map.hpp>
+#include <tenzir/plugin/register.hpp>
+#include <tenzir/series.hpp>
+#include <tenzir/series_builder.hpp>
+#include <tenzir/tql2/eval.hpp>
+#include <tenzir/tql2/plugin.hpp>
+
+#include <arrow/compute/api.h>
 
 #include <ranges>
 
@@ -327,9 +321,38 @@ public:
   }
 };
 
+using EnvSnapshot = detail::heterogeneous_string_hashmap<std::string>;
+
+#ifdef _WIN32
+/// Windows matches environment variable names case-insensitively, and stores,
+/// e.g., `PATH` as `Path`. The snapshot therefore keys variables by their name
+/// in upper case. Only ASCII letters change case, which covers the names that
+/// occur in practice.
+auto env_name(std::string_view name) -> std::string {
+  auto result = std::string{name};
+  for (auto& c : result) {
+    if (c >= 'a' and c <= 'z') {
+      c = static_cast<char>(c - 'a' + 'A');
+    }
+  }
+  return result;
+}
+#else
+auto env_name(std::string_view name) -> std::string_view {
+  return name;
+}
+#endif
+
+/// Looks up an environment variable in the snapshot.
+auto find_env(EnvSnapshot const& env, std::string_view name)
+  -> std::string const* {
+  auto it = env.find(env_name(name));
+  return it == env.end() ? nullptr : &it->second;
+}
+
 struct EnvArgs {
   nova::ValueArgument key;
-  std::shared_ptr<const detail::heterogeneous_string_hashmap<std::string>> env;
+  std::shared_ptr<EnvSnapshot const> env;
 };
 
 class EnvFunction {
@@ -346,11 +369,10 @@ public:
       match(args.key.data.get(*row),
             [&]<nova::data_type Tag>(nova::RowView<Tag> x) {
               if constexpr (std::same_as<Tag, nova::String>) {
-                auto it = args.env->find(*x);
-                if (it == args.env->end()) {
-                  builder.null();
+                if (auto const* value = find_env(*args.env, *x)) {
+                  builder.data(*value);
                 } else {
-                  builder.data(it->second);
+                  builder.null();
                 }
               } else if constexpr (std::same_as<Tag, nova::Null>) {
                 builder.null();
@@ -379,9 +401,9 @@ public:
     -> caf::error override {
     TENZIR_UNUSED(plugin_config);
     TENZIR_UNUSED(global_config);
-    auto env = detail::heterogeneous_string_hashmap<std::string>{};
-    for (const auto& entry : boost::this_process::environment()) {
-      env.emplace(entry.get_name(), entry.to_string());
+    auto env = EnvSnapshot{};
+    for (auto [key, value] : detail::environment()) {
+      env.emplace(env_name(key), value);
     }
     env_ = std::make_shared<decltype(env)>(std::move(env));
     return {};
@@ -415,8 +437,8 @@ public:
                             type::infer(key->inner).value_or(type{}).kind())
           .primary(expr)
           .emit(ctx);
-      } else if (auto it = env_->find(*typed_key); it != env_->end()) {
-        value = it->second;
+      } else if (auto const* found = find_env(*env_, *typed_key)) {
+        value = *found;
       }
       return function_use::make(
         [value = std::move(value)](evaluator eval, session ctx) -> series {
@@ -444,12 +466,12 @@ public:
                   check(b.AppendNull());
                   continue;
                 }
-                const auto it = env_->find(array.GetView(i));
-                if (it == env_->end()) {
+                auto const* found = find_env(*env_, array.GetView(i));
+                if (not found) {
                   check(b.AppendNull());
                   continue;
                 }
-                check(b.Append(it->second));
+                check(b.Append(*found));
               }
             },
             [&](const arrow::NullArray& array) {
@@ -470,8 +492,7 @@ public:
   }
 
 private:
-  std::shared_ptr<const detail::heterogeneous_string_hashmap<std::string>> env_
-    = std::make_shared<detail::heterogeneous_string_hashmap<std::string>>();
+  std::shared_ptr<EnvSnapshot const> env_ = std::make_shared<EnvSnapshot>();
 };
 
 struct LengthArgs {

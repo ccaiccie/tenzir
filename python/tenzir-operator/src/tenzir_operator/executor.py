@@ -445,7 +445,7 @@ def main() -> int:
     """
     # The parent uses `codepipe` to transfer the user code to be executed
     # into this program.
-    codepipe = os.fdopen(int(sys.argv[1]), "r")
+    codepipe = os.fdopen(int(sys.argv[1]), "r", encoding="utf-8")
     code = codepipe.read()
     codepipe.close()
     source_name = "<inline>"
@@ -462,7 +462,9 @@ def main() -> int:
         errpipe_bufsize = fcntl.fcntl(errfd, fcntl.F_GETPIPE_SZ)
     if sys.platform == "darwin":
         errpipe_bufsize = 65536
-    with write_limited(os.fdopen(errfd, "a"), errpipe_bufsize) as errpipe:
+    # The parent renders this UTF-8 message using the terminal's line endings.
+    error_stream = os.fdopen(errfd, "a", encoding="utf-8", newline="\n")
+    with write_limited(error_stream, errpipe_bufsize) as errpipe:
         # The parent uses stdin and stdout to transfer the arrow record batches
         # back and forth.
         istream = pa.input_stream(sys.stdin.buffer)
