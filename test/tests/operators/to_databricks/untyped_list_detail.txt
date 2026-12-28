@@ -1,0 +1,7 @@
+error: cannot write nonempty record `items[].detail` without a writable field
+  --> tests/operators/to_databricks/untyped_list_detail.tql:13:1
+   |
+13 | to_databricks "main.security.existing",
+   | ^^^^^^^^^^^^^
+   |
+   = hint: include a concrete type for at least one field in this record in the current or an earlier batch

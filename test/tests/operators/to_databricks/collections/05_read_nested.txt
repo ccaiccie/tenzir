@@ -1,24 +1,48 @@
 {
   id: 0,
   n: 0,
-  has_detail: false,
+  has_detail: true,
   val: null,
+  has_record: true,
+  value: null,
 }
 {
   id: 1,
   n: 1,
   has_detail: true,
   val: 42,
+  has_record: true,
+  value: 7,
 }
 {
   id: 2,
   n: 2,
   has_detail: true,
   val: null,
+  has_record: false,
+  value: null,
 }
 {
   id: 3,
   n: 3,
   has_detail: false,
   val: null,
+  has_record: false,
+  value: null,
+}
+{
+  id: 4,
+  n: null,
+  has_detail: false,
+  val: null,
+  has_record: true,
+  value: null,
+}
+{
+  id: 5,
+  n: null,
+  has_detail: false,
+  val: null,
+  has_record: false,
+  value: null,
 }
