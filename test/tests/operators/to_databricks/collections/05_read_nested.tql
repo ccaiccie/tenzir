@@ -1,0 +1,2 @@
+// A null child does not tell us whether the record itself survived.
+from_duckdb ":memory:", sql="SELECT id, items[1].n AS n, items[1].detail IS NOT NULL AS has_detail, items[1].detail.value AS val FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.details/*.parquet', union_by_name = true) ORDER BY id"

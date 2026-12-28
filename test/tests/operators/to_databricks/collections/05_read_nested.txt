@@ -1,0 +1,24 @@
+{
+  id: 0,
+  n: 0,
+  has_detail: false,
+  val: null,
+}
+{
+  id: 1,
+  n: 1,
+  has_detail: true,
+  val: 42,
+}
+{
+  id: 2,
+  n: 2,
+  has_detail: true,
+  val: null,
+}
+{
+  id: 3,
+  n: 3,
+  has_detail: false,
+  val: null,
+}

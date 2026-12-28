@@ -1,0 +1,8 @@
+{
+  reused: [
+    null,
+    null,
+  ],
+  evicted: null,
+  retained: [],
+}

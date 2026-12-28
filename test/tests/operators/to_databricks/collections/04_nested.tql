@@ -1,0 +1,20 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.details: 4
+      staged_files: 0
+---
+// The first flush has no type for detail.value. The second supplies it.
+from {id: 0, items: [{n: 0, detail: {value: null}}]},
+     {id: 1, items: [{n: 1, detail: {value: 42}}]},
+     {id: 2, items: [{n: 2, detail: {value: null}}]},
+     {id: 3, items: [{n: 3, detail: null}]}
+batch 1
+to_databricks "main.security.details",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_batch_bytes=1
