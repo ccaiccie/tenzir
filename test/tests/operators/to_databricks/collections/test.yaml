@@ -1,0 +1,5 @@
+suite: databricks-collections
+fixtures: [databricks]
+timeout: 60
+skip:
+  on: fixture-unavailable

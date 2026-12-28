@@ -1,0 +1,72 @@
+{
+  id: 1,
+  tags: [
+    "x",
+  ],
+  items: [
+    {
+      value: 42,
+    },
+  ],
+  nested: {
+    lists: [
+      [
+        1,
+      ],
+    ],
+  },
+}
+{
+  id: 2,
+  tags: null,
+  items: [
+    {
+      value: null,
+    },
+    null,
+  ],
+  nested: null,
+}
+{
+  id: 3,
+  tags: [
+    null,
+    null,
+  ],
+  items: null,
+  nested: {
+    lists: [
+      [
+        null,
+      ],
+      [],
+      null,
+    ],
+  },
+}
+{
+  id: 4,
+  tags: [],
+  items: null,
+  nested: null,
+}
+{
+  id: 5,
+  tags: null,
+  items: [
+    {
+      value: null,
+    },
+  ],
+  nested: null,
+}
+{
+  id: 6,
+  tags: null,
+  items: [
+    {
+      value: 7,
+    },
+  ],
+  nested: null,
+}

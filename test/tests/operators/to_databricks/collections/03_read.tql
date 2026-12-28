@@ -1,0 +1,2 @@
+// Distinguish a missing array, an empty array, and entries that contain nulls.
+from_duckdb ":memory:", sql="SELECT id, tags, items, nested FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.existing/*.parquet', union_by_name = true) ORDER BY id"

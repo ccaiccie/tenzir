@@ -1,0 +1,16 @@
+---
+error: true
+assertions:
+  fixtures:
+    databricks:
+      creates: 0
+      uploads: 0
+      staged_files: 0
+      statements: []
+---
+from {id: 1, items: [{value: null}]}
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")
