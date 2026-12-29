@@ -42,6 +42,21 @@ TEST("try_set") {
   check(curl::try_set(easy, CURLOPT_HTTPGET, 1L).is_success());
 }
 
+TEST("escape and unescape") {
+  CHECK_EQUAL(curl::escape("a b/c"), "a%20b%2Fc");
+  CHECK_EQUAL(curl::try_unescape("a%20b%2Fc").unwrap(), "a b/c");
+}
+
+TEST("escape and unescape empty views that are not NUL-terminated") {
+  // The views point into a longer buffer, so reading until the next NUL byte
+  // would pick up the characters that follow.
+  auto const buffer = std::string_view{"a b%20c"};
+  CHECK_EQUAL(curl::escape(buffer.substr(0, 0)), "");
+  CHECK_EQUAL(curl::escape(buffer.substr(3, 0)), "");
+  CHECK_EQUAL(curl::try_unescape(buffer.substr(3, 0)).unwrap(), "");
+  CHECK_EQUAL(curl::escape(buffer.substr(0, 3)), "a%20b");
+}
+
 TEST("valid URL") {
   auto url = curl::url{};
   // Set URL.

@@ -1,0 +1,7 @@
+error: cannot write nonempty list `tags` without a writable element type
+  --> tests/operators/to_databricks/null_elements.tql:12:1
+   |
+12 | to_databricks "main.security.existing",
+   | ^^^^^^^^^^^^^
+   |
+   = hint: include a concrete element type for this field in the current or an earlier batch

@@ -1,0 +1,17 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.existing: 6
+      uploads: 5
+      staged_files: 0
+---
+// Start without schema history. The type arrives later in the same flush.
+from {id: 5, items: [{value: null}]}, {id: 6, items: [{value: 7}]}
+batch 1
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

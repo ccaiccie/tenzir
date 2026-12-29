@@ -1,0 +1,21 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.siblings: 4
+      staged_files: 0
+---
+// Flush each row separately. The empty record is omitted, so only
+// the previous row can supply the type for each null value.
+from {id: 1, items: [{value: 42, extra: {}}]},
+     {id: 2, items: [{value: null, extra: {}}]},
+     {id: 3, detail: {value: 42, extra: {}}},
+     {id: 4, detail: {value: null, extra: {}}}
+batch 1
+to_databricks "main.security.siblings",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_batch_bytes=1

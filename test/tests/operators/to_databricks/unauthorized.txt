@@ -1,0 +1,7 @@
+error: failed to access the staging volume: HTTP status 401 (UNAUTHENTICATED): Invalid access token.
+ --> tests/operators/to_databricks/unauthorized.tql:9:10
+  |
+9 |   volume="/Volumes/main/security/staging/tenzir",
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: check that `token` is a valid access token for the workspace

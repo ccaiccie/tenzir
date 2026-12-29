@@ -1,0 +1,9 @@
+---
+error: true
+---
+from {id: 1}
+to_databricks "main.security.events",
+  workspace="http://127.0.0.1.example.invalid",
+  warehouse_id="abc",
+  volume="/Volumes/main/security/staging",
+  token="dapi-x"

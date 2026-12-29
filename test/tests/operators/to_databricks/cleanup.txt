@@ -1,0 +1,8 @@
+warning: failed to delete 1 loaded file from the staging volume
+ --> <input>:5:10
+  |
+5 |   volume="/Volumes/main/security/staging/reject-cleanup",
+  |          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  |
+  = note: reason: HTTP status 401 (UNAUTHENTICATED): Expired after commit
+  = hint: the data is in the table; remove leftover files in `/Volumes/main/security/staging/reject-cleanup/<batch>`

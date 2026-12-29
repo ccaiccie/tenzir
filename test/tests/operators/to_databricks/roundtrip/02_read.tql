@@ -1,0 +1,3 @@
+// Reads the Parquet files that the table loaded back with DuckDB. The query
+// lists the columns because the order of the files is random.
+from_duckdb ":memory:", sql="SELECT id, name, ok, score, CAST(big AS VARCHAR) AS big, ts, took, src, net, tags, \"user\", only_here FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.events/*.parquet', union_by_name = true) ORDER BY id"

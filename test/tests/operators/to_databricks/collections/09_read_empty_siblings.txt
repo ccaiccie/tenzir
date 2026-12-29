@@ -1,0 +1,36 @@
+{
+  id: 1,
+  rows_in_file: 1,
+  items: [
+    {
+      value: 42,
+    },
+  ],
+  detail: null,
+}
+{
+  id: 2,
+  rows_in_file: 1,
+  items: [
+    {
+      value: null,
+    },
+  ],
+  detail: null,
+}
+{
+  id: 3,
+  rows_in_file: 1,
+  items: null,
+  detail: {
+    value: 42,
+  },
+}
+{
+  id: 4,
+  rows_in_file: 1,
+  items: null,
+  detail: {
+    value: null,
+  },
+}

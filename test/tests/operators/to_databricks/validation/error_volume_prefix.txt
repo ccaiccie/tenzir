@@ -1,0 +1,7 @@
+error: invalid volume path: volume path must start with `/Volumes/`
+ --> tests/operators/to_databricks/validation/error_volume_prefix.tql:8:10
+  |
+8 |   volume="/mnt/staging",
+  |          ^^^^^^^^^^^^^^
+  |
+  = hint: use a path like `/Volumes/catalog/schema/volume`

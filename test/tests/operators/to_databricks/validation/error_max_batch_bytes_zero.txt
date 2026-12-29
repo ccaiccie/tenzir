@@ -1,0 +1,6 @@
+error: `max_batch_bytes` must be positive
+  --> tests/operators/to_databricks/validation/error_max_batch_bytes_zero.tql:10:19
+   |
+10 |   max_batch_bytes=0
+   |                   ^
+   |

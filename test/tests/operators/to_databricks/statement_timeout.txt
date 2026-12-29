@@ -1,0 +1,12 @@
+error: SQL statement did not finish within 2s
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.stuck",
+  | ^^^^^^^^^^^^^
+  |
+  = note: statement: COPY INTO `main`.`security`.`stuck` with 1 staged file
+  = hint: the result is unknown; check the SQL warehouse history
+  = note: statement ID: 01f0-0001
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`stuck` without FORCE

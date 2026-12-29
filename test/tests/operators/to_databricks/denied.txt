@@ -1,0 +1,13 @@
+error: SQL statement failed: Missing CREATE TABLE
+ --> <input>:2:15
+  |
+2 | to_databricks "main.security.denied",
+  |               ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: statement ID: 01f0-0002
+  = note: error code: PERMISSION_DENIED
+  = note: SQL state: 42501
+  = note: statement: CREATE TABLE `main`.`security`.`denied` USING DELTA
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`denied` without FORCE

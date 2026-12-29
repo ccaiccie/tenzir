@@ -1,0 +1,14 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.busy: 1
+---
+// The workspace rate-limits the first `COPY INTO` with HTTP 429.
+from {id: 1}
+to_databricks "main.security.busy",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

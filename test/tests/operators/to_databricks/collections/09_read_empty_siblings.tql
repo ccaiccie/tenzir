@@ -1,0 +1,1 @@
+from_duckdb ":memory:", sql="SELECT id, count(*) OVER (PARTITION BY filename) AS rows_in_file, items, detail FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.siblings/*.parquet', union_by_name = true, filename = true) ORDER BY id"

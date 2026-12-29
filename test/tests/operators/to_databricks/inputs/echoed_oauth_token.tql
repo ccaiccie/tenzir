@@ -1,0 +1,7 @@
+from {id: 1}
+to_databricks "main.security.echo",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  client_id=env("DATABRICKS_CLIENT_ID"),
+  client_secret=env("DATABRICKS_CLIENT_SECRET")

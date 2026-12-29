@@ -1,0 +1,14 @@
+error: SQL statement failed: [DELTA_FAILED_TO_MERGE_FIELDS] Failed to merge fields 'id' and 'id'. Failed to merge incompatible data types BIGINT and VARCHAR
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.events",
+  | ^^^^^^^^^^^^^
+  |
+  = note: statement ID: 01f0-0005
+  = note: error code: BAD_REQUEST
+  = note: SQL state: 22005
+  = hint: cast incompatible fields to the table's column types before `to_databricks` or route them to a different table
+  = note: statement: COPY INTO `main`.`security`.`events` with 1 staged file
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`events` without FORCE

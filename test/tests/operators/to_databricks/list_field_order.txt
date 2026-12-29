@@ -1,0 +1,1 @@
+error: failed to convert events for Databricks: list contains incompatible element types or record shapes

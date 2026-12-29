@@ -1,0 +1,7 @@
+error: failed to fetch OAuth token: HTTP status 401
+  --> tests/operators/to_databricks/oauth_invalid_client.tql:11:13
+   |
+11 |   client_id=env("DATABRICKS_CLIENT_ID"),
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = hint: check `client_id` and `client_secret` of the service principal

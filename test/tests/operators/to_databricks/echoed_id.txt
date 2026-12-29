@@ -1,0 +1,9 @@
+error: refusing to use a statement ID that contains credentials
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.echo_id",
+  | ^^^^^^^^^^^^^
+  |
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`echo_id` without FORCE

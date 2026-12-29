@@ -1,0 +1,30 @@
+{
+  id: 1,
+  name: "alpha",
+  added: null,
+  only_here: null,
+}
+{
+  id: 2,
+  name: "beta",
+  added: null,
+  only_here: null,
+}
+{
+  id: 3,
+  name: "gamma",
+  added: null,
+  only_here: "x",
+}
+{
+  id: 4,
+  name: "delta",
+  added: 2026-03-01T00:00:00Z,
+  only_here: null,
+}
+{
+  id: 5,
+  name: "epsilon",
+  added: null,
+  only_here: null,
+}

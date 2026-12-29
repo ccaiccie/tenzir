@@ -1,0 +1,7 @@
+error: invalid table name: expected a name of the form `catalog.schema.table`, got 2 parts
+ --> tests/operators/to_databricks/validation/error_table_two_parts.tql:5:15
+  |
+5 | to_databricks "security.events",
+  |               ^^^^^^^^^^^^^^^^^
+  |
+  = hint: use a name like `catalog.schema.table`

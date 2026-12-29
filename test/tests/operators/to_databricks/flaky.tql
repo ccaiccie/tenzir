@@ -1,0 +1,17 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.flaky: 2
+      staged_files: 0
+---
+// The first `COPY INTO` loads the files but reports a temporary failure. The
+// operator runs it again, which skips the files that the table already
+// loaded, so the table holds every event once.
+from {id: 1}, {id: 2}
+to_databricks "main.security.flaky",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

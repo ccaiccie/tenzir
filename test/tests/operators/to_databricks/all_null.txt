@@ -1,0 +1,7 @@
+error: cannot write events without a typed field to Databricks
+  --> tests/operators/to_databricks/all_null.tql:12:1
+   |
+12 | to_databricks "main.security.existing",
+   | ^^^^^^^^^^^^^
+   |
+   = hint: include at least one field with a concrete type in each event group

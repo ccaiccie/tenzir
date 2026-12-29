@@ -1,0 +1,21 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.existing: 4
+      uploads: 4
+      staged_files: 0
+---
+// Flush each row separately. Only the first row supplies concrete types.
+from {id: 1, tags: ["x"], items: [{value: 42}], nested: {lists: [[1]]}},
+     {id: 2, items: [{value: null}, null]},
+     {id: 3, tags: [null, null], nested: {lists: [[null], [], null]}},
+     {id: 4, tags: [], ignored: null, unknown: []}
+batch 1
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_batch_bytes=1

@@ -1,0 +1,13 @@
+error: SQL statement failed: rejected Bearer *** on poll with ***
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.echo",
+  | ^^^^^^^^^^^^^
+  |
+  = note: statement ID: 01f0-0001
+  = note: error code: ***
+  = note: SQL state: ***
+  = note: statement: COPY INTO `main`.`security`.`echo` with 1 staged file
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`echo` without FORCE

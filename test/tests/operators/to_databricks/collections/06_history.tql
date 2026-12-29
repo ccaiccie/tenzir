@@ -1,0 +1,29 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.history: 69
+      staged_files: 0
+---
+// Rows 0-65 introduce 64 schemas. Refresh retained within the first
+// batch and reused across batches. When row 67 adds a new schema,
+// row 2 is the least recent and row 4 is just inside the history.
+from {}
+repeat 69
+enumerate id
+// Use one expression so separate branches cannot reorder the rows.
+this = {id: id, ...(
+  {reused: [1]} if id == 0 or id == 66 else
+  {retained: [2]} if id == 1 or id == 3 or id == 4 else
+  {evicted: [3]} if id == 2 else
+  {reused: [null, null], evicted: [], retained: []} if id == 68 else
+  collect_record([f"field{id}"], [null])
+)}
+batch 34
+to_databricks "main.security.history",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_batch_bytes=1

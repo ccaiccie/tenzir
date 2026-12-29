@@ -1,0 +1,15 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.existing: 1
+      statements:
+        - "COPY INTO `main`.`security`.`existing` FROM '/Volumes/main/security/staging/tenzir/<batch>' FILEFORMAT = PARQUET FILES = ('<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+---
+from {id: 1}
+to_databricks "main.security.existing",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

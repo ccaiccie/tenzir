@@ -1,0 +1,6 @@
+error: `workspace` requires HTTPS except for loopback IP addresses
+ --> tests/operators/to_databricks/validation/error_workspace_http.tql:6:13
+  |
+6 |   workspace="http://127.0.0.1.example.invalid",
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |

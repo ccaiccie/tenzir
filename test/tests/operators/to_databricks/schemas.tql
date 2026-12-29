@@ -1,0 +1,24 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.dns-logs: 3
+      uploads: 3
+      staged_files: 0
+      upload_headers:
+        Content-Type: application/octet-stream
+        Authorization: Bearer dapi-test-token
+      statements:
+        - "COPY INTO `main`.`security`.`dns-logs` FROM '/Volumes/main/security/staging/tenzir/<batch>' FILEFORMAT = PARQUET FILES = ('<file>', '<file>', '<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+        - "CREATE TABLE `main`.`security`.`dns-logs` USING DELTA"
+        - "COPY INTO `main`.`security`.`dns-logs` FROM '/Volumes/main/security/staging/tenzir/<batch>' FILEFORMAT = PARQUET FILES = ('<file>', '<file>', '<file>') FORMAT_OPTIONS ('mergeSchema' = 'true') COPY_OPTIONS ('mergeSchema' = 'true')"
+---
+// Events of every schema go to a Parquet file of their own, and one
+// `COPY INTO` loads all of them. The sink quotes the hyphenated name.
+from {a: 1}, {b: "two"}, {c: true}
+to_databricks "main.security.dns-logs",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

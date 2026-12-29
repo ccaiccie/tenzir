@@ -1,0 +1,23 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.details: 6
+      staged_files: 0
+---
+// The first two rows have different schemas but flush together. The
+// second supplies both types. Later batches can only use history.
+from {id: 0, items: [{n: 0, detail: {value: null}}], detail: {value: null}},
+     {id: 1, items: [{n: 1, detail: {value: 42}}], detail: {value: 7}, extra: 1},
+     {id: 2, items: [{n: 2, detail: {value: null}}]},
+     {id: 3, items: [{n: 3, detail: null}]},
+     {id: 4, detail: {value: null}},
+     {id: 5, detail: null, empty: {}, unknown: [], ignored: null}
+batch 2
+to_databricks "main.security.details",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN"),
+  max_batch_bytes=1

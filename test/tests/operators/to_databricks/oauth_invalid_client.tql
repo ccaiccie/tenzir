@@ -1,0 +1,12 @@
+---
+error: true
+---
+// The token endpoint rejects the credentials. The diagnostic does not show the
+// credentials.
+from {id: 1}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  client_id=env("DATABRICKS_CLIENT_ID"),
+  client_secret="wrong-client-secret"

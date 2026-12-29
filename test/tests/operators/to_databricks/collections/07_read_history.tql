@@ -1,0 +1,1 @@
+from_duckdb ":memory:", sql="SELECT reused, evicted, retained FROM read_parquet('" + env("DATABRICKS_ROOT") + "/tables/main.security.history/*.parquet', union_by_name = true) WHERE id = 68"

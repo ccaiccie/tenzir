@@ -1,0 +1,7 @@
+# Writes events through the mock Databricks workspace and reads the Parquet
+# files that the table loaded back with DuckDB.
+suite: databricks-roundtrip
+fixtures: [databricks]
+timeout: 60
+skip:
+  on: fixture-unavailable

@@ -1,0 +1,18 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.events: 5
+      creates: 1
+      metadata_reads: 4
+      staged_files: 0
+---
+// A fresh operator appends and adds a column without another CREATE.
+from {id: 4, name: "delta", added: 2026-03-01T00:00:00Z},
+     {id: 5, name: "epsilon", added: null}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")

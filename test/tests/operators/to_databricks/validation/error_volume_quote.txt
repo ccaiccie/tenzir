@@ -1,0 +1,7 @@
+error: invalid volume path: volume path must not contain control characters, quotes, backslashes, backticks, wildcards, brackets, or braces
+ --> tests/operators/to_databricks/validation/error_volume_quote.tql:8:10
+  |
+8 |   volume="/Volumes/main/security/staging/it's",
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: use a path like `/Volumes/catalog/schema/volume`

@@ -1,0 +1,10 @@
+error: failed to execute SQL statement: HTTP status 404 (RESOURCE_DOES_NOT_EXIST): SQL warehouse 0000000000000000 does not exist.
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.events",
+  | ^^^^^^^^^^^^^
+  |
+  = hint: check that the volume and the warehouse exist
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`events` without FORCE

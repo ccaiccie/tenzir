@@ -1,0 +1,7 @@
+error: failed to access the staging volume: HTTP status 404 (NOT_FOUND): The volume of '/Volumes/main/security/missing' does not exist.
+ --> tests/operators/to_databricks/missing_volume.tql:8:10
+  |
+8 |   volume="/Volumes/main/security/missing",
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = hint: check that the volume and the warehouse exist

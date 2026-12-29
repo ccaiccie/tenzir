@@ -1,0 +1,47 @@
+---
+assertions:
+  fixtures:
+    databricks:
+      rows:
+        main.security.events: 3
+      staged_files: 0
+---
+// Mix typed and empty lists and exercise the full unsigned range.
+from {
+  id: 1,
+  name: "alpha",
+  ok: true,
+  score: 1.5,
+  big: uint(42),
+  ts: 2026-01-02T03:04:05.123456789Z,
+  took: 1.5s,
+  src: 10.0.0.1,
+  net: 10.0.0.0/8,
+  tags: ["a", "b"],
+  user: {name: "jane", uid: 1000},
+  nothing: null,
+},
+{
+  id: 2,
+  name: "beta",
+  ok: false,
+  score: -2.25,
+  big: 18446744073709551615,
+  ts: 2026-01-02T03:04:06Z,
+  took: 250ms,
+  src: ::1,
+  net: 2001:db8::/32,
+  tags: [],
+  user: {name: "joe", uid: 1001},
+  nothing: null,
+},
+{
+  id: 3,
+  name: "gamma",
+  only_here: "x",
+}
+to_databricks "main.security.events",
+  workspace=env("DATABRICKS_WORKSPACE"),
+  warehouse_id=env("DATABRICKS_WAREHOUSE_ID"),
+  volume="/Volumes/main/security/staging/tenzir",
+  token=env("DATABRICKS_TOKEN")
