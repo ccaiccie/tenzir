@@ -39,6 +39,8 @@ The table name selects special behaviors:
 - `blind`: the table allows writes but denies metadata reads.
 - `denied` and `forbidden`: creation and append fail, respectively.
 - `no_schema`: the target schema does not exist.
+- `missing_delta`: COPY INTO reports a missing Delta target.
+- `unrelated_relation`: a different error shares the missing-table SQL state.
 - `race` and `vanished`: a concurrent writer creates or drops the table.
 - `mismatched`: polling returns success for a different statement.
 - `slow`: statements run asynchronously; the first response is `PENDING`, the
@@ -310,6 +312,18 @@ class Server(ThreadingHTTPServer):
     def require_table(self, name: str) -> dict[str, Any]:
         table = self.tables.get(name)
         if table is None:
+            if name == "main.security.missing_delta":
+                raise StatementError(
+                    "BAD_REQUEST",
+                    "[DELTA_MISSING_DELTA_TABLE_COPY_INTO] Table doesn't exist. "
+                    "Create an empty Delta table first using CREATE TABLE "
+                    "`main`.`security`.`missing_delta`.",
+                    "42P01",
+                )
+            if name == "main.security.unrelated_relation":
+                raise StatementError(
+                    "BAD_REQUEST", "[OTHER_ERROR] Unresolved relation", "42P01"
+                )
             raise StatementError(
                 "BAD_REQUEST",
                 f"[TABLE_OR_VIEW_NOT_FOUND] The table or view `{name}` cannot "

@@ -1,0 +1,13 @@
+error: SQL statement failed: [OTHER_ERROR] Unresolved relation
+ --> <input>:2:1
+  |
+2 | to_databricks "main.security.unrelated_relation",
+  | ^^^^^^^^^^^^^
+  |
+  = note: statement ID: 01f0-0001
+  = note: error code: BAD_REQUEST
+  = note: SQL state: 42P01
+  = note: statement: COPY INTO `main`.`security`.`unrelated_relation` with 1 staged file
+  = note: batch directory: `/Volumes/main/security/staging/tenzir/<batch>`
+  = note: files covered by successful COPY INTO statements: 0 of 1
+  = hint: check statement history before retrying the original files against `main`.`security`.`unrelated_relation` without FORCE
